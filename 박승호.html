@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>도망쳐라 - STUN</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial;
+}
+
+body{
+    overflow:hidden;
+    background:#000;
+    color:#fff;
+    touch-action:none;
+}
+
+.screen{
+    position:absolute;
+    width:100vw;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+}
+
+#menu{background:#000;}
+#game{display:none;background:radial-gradient(circle,#222,#000);}
+#gameover{display:none;background:#000;}
+
+h1{font-size:60px;}
+p{font-size:22px;}
+
+button{
+    padding:12px 25px;
+    font-size:20px;
+    border:none;
+    border-radius:10px;
+}
+
+/* UI */
+#score,#best,#rank,#speed{
+    position:absolute;
+    left:15px;
+    font-size:20px;
+}
+
+#score{top:15px;}
+#best{top:45px;}
+#rank{top:75px;}
+#speed{top:105px;}
+
+/* X 버튼 */
+#resetBtn{
+    position:absolute;
+    top:15px;
+    right:15px;
+
+    width:40px;
+    height:40px;
+
+    border-radius:8px;
+    border:none;
+
+    background:red;
+    color:white;
+
+    font-size:20px;
+    font-weight:bold;
+
+    z-index:9999;
+}
+
+/* 플레이어 */
+#player{
+    position:absolute;
+    width:30px;
+    height:30px;
+    border-radius:50%;
+    background:lime;
+    box-shadow:0 0 15px lime;
+}
+
+/* 몬스터 */
+.monster{
+    position:absolute;
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    background:red;
+    box-shadow:0 0 20px red;
+}
+
+/* 조이스틱 */
+#joystick{
+    position:absolute;
+    left:25px;
+    bottom:25px;
+
+    width:140px;
+    height:140px;
+
+    border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    border:3px solid rgba(255,255,255,0.3);
+
+    touch-action:none;
+}
+
+#stick{
+    position:absolute;
+    width:60px;
+    height:60px;
+
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+
+    border-radius:50%;
+    background:white;
+}
+
+/* RUN */
+#runBtn{
+    position:absolute;
+    right:25px;
+    bottom:35px;
+
+    width:90px;
+    height:90px;
+
+    border-radius:50%;
+    background:rgba(255,0,0,0.4);
+    color:white;
+    border:none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 메뉴 -->
+<div id="menu" class="screen">
+    <h1>도망쳐라</h1>
+    <button id="startBtn">시작</button>
+</div>
+
+<!-- 게임 -->
+<div id="game" class="screen">
+
+    <div id="score">점수 : 0</div>
+    <div id="best">최고 : 0</div>
+    <div id="rank">랭크 : D</div>
+    <div id="speed">속도 : 0</div>
+
+    <button id="resetBtn">X</button>
+
+    <div id="player"></div>
+    <div id="monster1" class="monster"></div>
+    <div id="monster2" class="monster"></div>
+
+    <div id="joystick">
+        <div id="stick"></div>
+    </div>
+
+    <button id="runBtn">RUN</button>
+
+</div>
+
+<!-- 게임오버 -->
+<div id="gameover" class="screen"></div>
+
+<script>
+
+const menu=document.getElementById("menu");
+const game=document.getElementById("game");
+const gameover=document.getElementById("gameover");
+
+const player=document.getElementById("player");
+const m1=document.getElementById("monster1");
+const m2=document.getElementById("monster2");
+
+const scoreUI=document.getElementById("score");
+const bestUI=document.getElementById("best");
+const rankUI=document.getElementById("rank");
+const speedUI=document.getElementById("speed");
+
+let state="menu";
+let running=false;
+
+let x,y;
+let m1x,m1y,m2x,m2y;
+
+let score=0;
+let best=Number(localStorage.getItem("best"))||0;
+
+/* 🔥 속도 */
+let speed=3.8;
+let lastTime=0;
+let speedTimer=0;
+
+/* 🔥 스턴 시스템 */
+let stun=false;
+let stunEnd=0;
+let stunCooldown=0;
+
+/* 흔들림 */
+let shakePower=0;
+
+/* 조이스틱 */
+let joyX=0;
+let joyY=0;
+
+const joystick=document.getElementById("joystick");
+const stick=document.getElementById("stick");
+
+let dragging=false;
+
+/* 시작 */
+document.getElementById("startBtn").onclick=startGame;
+
+/* X 버튼 */
+document.getElementById("resetBtn").onclick=()=>{
+
+    score=0;
+    best=0;
+    localStorage.removeItem("best");
+
+    scoreUI.textContent="점수 : 0";
+    bestUI.textContent="최고 : 0";
+    rankUI.textContent="랭크 : D";
+
+    game.style.transform="translate(0,0)";
+    shakePower=0;
+};
+
+/* 키 */
+const keys={};
+
+document.addEventListener("keydown",e=>{
+
+    keys[e.key]=true;
+
+    /* 🔥 스턴 (스페이스바) */
+    if(e.code==="Space"){
+
+        let now=performance.now();
+
+        if(now<stunCooldown) return;
+
+        stun=true;
+        stunEnd=now+4000;
+        stunCooldown=now+8000;
+    }
+});
+
+document.addEventListener("keyup",e=>keys[e.key]=false);
+
+/* RUN */
+document.getElementById("runBtn")
+.addEventListener("touchstart",()=>running=true);
+
+document.getElementById("runBtn")
+.addEventListener("touchend",()=>running=false);
+
+/* 조이스틱 */
+joystick.addEventListener("touchstart",e=>{
+    dragging=true;
+    e.preventDefault();
+},{passive:false});
+
+joystick.addEventListener("touchmove",e=>{
+    if(!dragging) return;
+
+    const rect=joystick.getBoundingClientRect();
+    const t=e.touches[0];
+
+    let dx=t.clientX-rect.left-rect.width/2;
+    let dy=t.clientY-rect.top-rect.height/2;
+
+    const max=45;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+
+    if(dist>max){
+        dx=dx/dist*max;
+        dy=dy/dist*max;
+    }
+
+    joyX=dx/max;
+    joyY=dy/max;
+
+    stick.style.transform=
+    `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+
+    e.preventDefault();
+
+},{passive:false});
+
+joystick.addEventListener("touchend",()=>{
+    dragging=false;
+    joyX=0;
+    joyY=0;
+    stick.style.transform="translate(-50%,-50%)";
+});
+
+/* 랭크 */
+function rank(s){
+    if(s>3000) return "S";
+    if(s>2000) return "A";
+    if(s>1000) return "B";
+    if(s>500) return "C";
+    return "D";
+}
+
+/* 시작 */
+function startGame(){
+
+    state="game";
+
+    menu.style.display="none";
+    game.style.display="flex";
+
+    x=innerWidth/2;
+    y=innerHeight/2;
+
+    m1x=100;m1y=100;
+    m2x=innerWidth-100;m2y=100;
+
+    score=0;
+    speed=3.8;
+
+    lastTime=performance.now();
+    speedTimer=performance.now();
+
+    loop();
+}
+
+/* 저장 */
+function saveBest(){
+    if(score>best){
+        best=score;
+        localStorage.setItem("best",best);
+    }
+}
+
+/* 흔들림 */
+function shake(){
+    let sx=(Math.random()-0.5)*20;
+    let sy=(Math.random()-0.5)*20;
+    game.style.transform=`translate(${sx}px,${sy}px)`;
+}
+
+/* 죽음 */
+function die(){
+
+    state="gameover";
+
+    saveBest();
+
+    game.style.display="none";
+    gameover.style.display="flex";
+
+    gameover.innerHTML=`
+    <h1>GAME OVER</h1>
+    <p>점수 : ${Math.floor(score)}</p>
+    <p>랭크 : ${rank(score)}</p>
+    <p>최고 : ${best}</p>
+    <button onclick="location.reload()">재시작</button>
+    `;
+}
+
+/* 추적 (🔥 스턴 적용) */
+function chase(px,py,mx,my){
+
+    if(stun){
+        return {mx,my,d:999};
+    }
+
+    let dx=px-mx;
+    let dy=py-my;
+
+    let d=Math.sqrt(dx*dx+dy*dy);
+
+    if(d>0){
+        mx+=dx/d*(speed*1.15);
+        my+=dy/d*(speed*1.15);
+    }
+
+    return{mx,my,d};
+}
+
+/* 루프 */
+function loop(){
+
+    if(state!=="game") return;
+
+    let now=performance.now();
+    let delta=now-lastTime;
+    lastTime=now;
+
+    /* 스턴 시간 체크 */
+    if(stun && now>stunEnd){
+        stun=false;
+    }
+
+    /* 점수 */
+    score+=delta*0.01;
+    scoreUI.textContent="점수 : "+Math.floor(score);
+
+    /* 속도 증가 */
+    if(now-speedTimer>4000){
+        speed+=0.6;
+        speedTimer=now;
+    }
+
+    speedUI.textContent="속도 : "+speed.toFixed(1);
+
+    let sp=running?10:7;
+
+    if(keys["ArrowUp"]) y-=sp;
+    if(keys["ArrowDown"]) y+=sp;
+    if(keys["ArrowLeft"]) x-=sp;
+    if(keys["ArrowRight"]) x+=sp;
+
+    x+=joyX*sp;
+    y+=joyY*sp;
+
+    x=Math.max(0,Math.min(innerWidth-30,x));
+    y=Math.max(0,Math.min(innerHeight-30,y));
+
+    player.style.left=x+"px";
+    player.style.top=y+"px";
+
+    let r1=chase(x,y,m1x,m1y);
+    m1x=r1.mx;m1y=r1.my;
+
+    m1.style.left=m1x+"px";
+    m1.style.top=m1y+"px";
+
+    shakePower=Math.max(0,20-r1.d);
+
+    if(score>300){
+        m2.style.display="block";
+
+        let r2=chase(x,y,m2x,m2y);
+        m2x=r2.mx;m2y=r2.my;
+
+        m2.style.left=m2x+"px";
+        m2.style.top=m2y+"px";
+
+        shakePower=Math.max(shakePower,20-r2.d);
+
+        if(r2.d<35)die();
+    }else{
+        m2.style.display="none";
+    }
+
+    if(r1.d<35)die();
+
+    shake();
+
+    requestAnimationFrame(loop);
+}
+
+bestUI.textContent="최고 : "+best;
+
+</script>
+</body>
+</html>

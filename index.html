@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI 게임 전시관</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Pretendard',sans-serif;
+}
+
+body{
+    min-height:100vh;
+    background:
+    linear-gradient(180deg,#0f172a 0%, #111827 40%, #1e293b 100%);
+    color:white;
+}
+
+.hero{
+    padding:60px 25px 50px 25px;
+    background:
+    linear-gradient(135deg,#7c3aed,#2563eb,#06b6d4);
+    border-radius:0 0 35px 35px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.3);
+}
+
+.hero h1{
+    font-size:2.2rem;
+    font-weight:700;
+    margin-bottom:10px;
+}
+
+.hero p{
+    font-size:1rem;
+    opacity:0.95;
+    line-height:1.5;
+}
+
+.container{
+    padding:25px;
+    margin-top:-20px;
+}
+
+.section-title{
+    font-size:1.2rem;
+    font-weight:700;
+    margin-bottom:20px;
+}
+
+.game-grid{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+}
+
+.game-card{
+    text-decoration:none;
+    color:white;
+
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(15px);
+
+    border:1px solid rgba(255,255,255,0.08);
+
+    border-radius:24px;
+    padding:22px;
+
+    box-shadow:
+    0 8px 25px rgba(0,0,0,0.25);
+
+    transition:0.25s;
+}
+
+.game-card:hover{
+    transform:translateY(-4px);
+}
+
+.game-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.game-name{
+    font-size:1.15rem;
+    font-weight:700;
+}
+
+.badge{
+    background:linear-gradient(135deg,#8b5cf6,#3b82f6);
+    padding:6px 12px;
+    border-radius:999px;
+    font-size:0.75rem;
+    font-weight:600;
+}
+
+.game-desc{
+    margin-top:12px;
+    color:#cbd5e1;
+    line-height:1.5;
+    font-size:0.95rem;
+}
+
+.play-btn{
+    margin-top:18px;
+
+    background:linear-gradient(135deg,#38bdf8,#2563eb);
+    display:inline-block;
+
+    padding:10px 18px;
+    border-radius:999px;
+
+    font-size:0.9rem;
+    font-weight:600;
+}
+
+.footer{
+    text-align:center;
+    padding:35px 20px;
+    color:#94a3b8;
+    font-size:0.9rem;
+}
+
+</style>
+</head>
+<body>
+
+<div class="hero">
+    <h1>🎮 AI 게임 전시관</h1>
+    <p>
+        한국호텔관광고등학교 학생들이 직접 제작한 게임 프로젝트입니다.<br>
+        다양한 아이디어가 담긴 게임을 즐겨보세요.
+    </p>
+</div>
+
+<div class="container">
+
+    <div class="section-title">✨ 학생 작품 목록</div>
+
+    <div class="game-grid">
+
+        <a href="김시후.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">🎯 김시후</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                김시후 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="김현겸.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">🚀 김현겸</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                김현겸 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="이성용.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">⚡ 이성용</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                이성용 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="박승호.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">🏆 박승호</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                박승호 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="남건우.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">🎲 남건우</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                남건우 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="조인성.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">🌟 조인성</div>
+                <div class="badge">GAME</div>
+            </div>
+            <div class="game-desc">
+                조인성 학생이 직접 제작한 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+        <a href="김상호.html" class="game-card">
+            <div class="game-top">
+                <div class="game-name">👨‍🏫 김상호</div>
+                <div class="badge">TEACHER</div>
+            </div>
+            <div class="game-desc">
+                교사가 제작한 예시 게임
+            </div>
+            <div class="play-btn">플레이하기 →</div>
+        </a>
+
+    </div>
+
+</div>
+
+<div class="footer">
+    © 2026 AI 게임 프로젝트 · 한국호텔관광고등학교
+</div>
+
+</body>
+</html>

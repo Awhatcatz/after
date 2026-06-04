@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Hotel Manager Pro - 교육용 마스터 버전</title>
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    background: linear-gradient(180deg, #0f172a, #1e1b4b, #020617);
+    font-family: "Pretendard", sans-serif;
+    color:white;
+}
+
+#game{
+    max-width:500px;
+    margin:auto;
+    min-height:100vh;
+    position: relative;
+    padding-bottom: 20px;
+}
+
+#topBar{
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding:15px;
+}
+
+#money, #stars, #satisfaction, #highScore{
+    background: rgba(255,255,255,0.1);
+    padding:10px 12px;
+    border-radius:12px;
+    backdrop-filter:blur(10px);
+    text-align: center;
+    font-size: 0.95rem;
+}
+
+#highScore {
+    grid-column: span 2;
+    background: rgba(234, 179, 8, 0.15);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+#lobby{
+    padding:10px 20px;
+}
+
+#hotelLogo{
+    text-align:center;
+    font-size:1.8rem;
+    font-weight:bold;
+    margin-bottom:20px;
+}
+
+.menuBtns {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+#timerContainer {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.2);
+    height: 10px;
+    border-radius: 5px;
+    margin-bottom: 15px;
+    overflow: hidden;
+}
+
+#timerBar {
+    width: 100%;
+    height: 100%;
+    background: #e11d48;
+    transition: width 0.1s linear;
+}
+
+#guest{
+    text-align:center;
+    animation: float 2s infinite ease-in-out;
+}
+
+.guestAvatar{
+    font-size:6rem;
+}
+
+.guestNation{
+    margin-top:5px;
+    font-size:1.1rem;
+    font-weight: bold;
+}
+
+#desk{
+    margin-top:40px;
+    background: linear-gradient(180deg, #78350f, #451a03);
+    border-radius:20px;
+    height:90px;
+    position:relative;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+}
+
+#player{
+    position:absolute;
+    top:-50px;
+    width:100%;
+    text-align:center;
+    font-size:4rem;
+}
+
+#deskTitle{
+    text-align:center;
+    padding-top:35px;
+    font-weight:bold;
+    letter-spacing:3px;
+    font-size: 0.9rem;
+    color: #fcd34d;
+}
+
+#dialog{
+    padding:20px;
+}
+
+#speech{
+    background:white;
+    color:black;
+    padding:20px;
+    border-radius:20px;
+    font-size:1.05rem;
+    min-height:100px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+@keyframes float{
+    0% { transform:translateY(0); }
+    50% { transform:translateY(-8px); }
+    100% { transform:translateY(0); }
+}
+
+#translateBtn{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:15px;
+    background:#d97706;
+    color:white;
+    font-size:1rem;
+    font-weight:bold;
+    cursor: pointer;
+}
+
+.answerBtn{
+    width:100%;
+    padding:14px;
+    margin-top:10px;
+    border:none;
+    border-radius:15px;
+    background:#1d4ed8;
+    color:white;
+    font-size:0.95rem;
+    font-weight:bold;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.4;
+}
+
+.answerBtn:disabled {
+    background: #475569;
+    cursor: not-allowed;
+}
+
+#translationBox{
+    display:none;
+    margin-top:10px;
+    background:#f1f5f9;
+    color:#1e293b;
+    padding:15px;
+    border-radius:15px;
+    font-size: 0.95rem;
+}
+
+#result{
+    margin-top:15px;
+    text-align:center;
+    font-weight:bold;
+    font-size:1.1rem;
+    min-height: 25px;
+}
+
+#guideBtn, #shopBtn{
+    flex: 1;
+    padding:15px 10px;
+    border:none;
+    border-radius:15px;
+    color:white;
+    font-weight:bold;
+    cursor: pointer;
+    font-size: 0.95rem;
+}
+#guideBtn { background:#059669; }
+#shopBtn { background:#7c3aed; }
+
+/* 모달 기초 양식 */
+.modal {
+    display:none;
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform: translate(-50%,-50%);
+    width:90%;
+    max-width:420px;
+    background:white;
+    color:black;
+    padding:25px;
+    border-radius:20px;
+    z-index:1000;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+}
+
+.modal h2 {
+    font-size: 1.4rem;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 10px;
+    margin-bottom: 15px;
+}
+
+.guideItem, .shopItem{
+    padding:12px 0;
+    border-bottom: 1px solid #edf2f7;
+}
+
+.shopItem {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.shopItem info { display: block; font-size: 0.85rem; color: #64748b; margin-top:2px; }
+
+.buyBtn {
+    background: #7c3aed;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.buyBtn:disabled {
+    background: #cbd5e1;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.closeModalBtn, #restartBtn{
+    margin-top:20px;
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background: #1e293b;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+#restartBtn { background: #dc2626; }
+</style>
+</head>
+<body>
+
+<div id="game">
+    <!-- 상단 대시보드 구조 고도화 -->
+    <div id="topBar">
+        <div id="highScore">🏆 역대 최고 자산: 💰 <span id="highMoney">0</span>원</div>
+        <div id="money">💰 1000</div>
+        <div id="satisfaction">😊 100%</div>
+        <div id="stars" style="grid-column: span 2;">⭐</div>
+    </div>
+
+    <div id="lobby">
+        <div id="hotelLogo">🏨 GRAND HOTEL</div>
+        
+        <div class="menuBtns">
+            <button id="guideBtn">📖 호텔 안내서</button>
+            <button id="shopBtn">🛍️ 아이템 상점</button>
+        </div>
+
+        <!-- 호텔 안내서 모달 -->
+        <div id="guideModal" class="modal">
+            <h2>🏨 호텔 실무 안내서</h2>
+            <div id="guideItemsContainer" style="max-height: 280px; overflow-y: auto;"></div>
+            <button class="closeModalBtn" onclick="closeModal('guideModal')">확인 완료</button>
+        </div>
+
+        <!-- 아이템 상점 모달 -->
+        <div id="shopModal" class="modal">
+            <h2>🛍️ 프론트 업그레이드 상점</h2>
+            <div id="shopItemsContainer">
+                <div class="shopItem">
+                    <div>
+                        <strong>👔 최고급 호텔리어 유니폼</strong>
+                        <info>정답 시 획득하는 팁 보너스 +50% 증가</info>
+                    </div>
+                    <button class="buyBtn" id="item_uniform" onclick="buyItem('uniform', 1500)">💰 1500</button>
+                </div>
+                <div class="shopItem">
+                    <div>
+                        <strong> Luxury 정문 레드카펫</strong>
+                        <info>실수(Bad) 시 깎이는 고객 만족도 폭 50% 감소</info>
+                    </div>
+                    <button class="buyBtn" id="item_carpet" onclick="buyItem('carpet', 2500)">💰 2500</button>
+                </div>
+                <div class="shopItem">
+                    <div>
+                        <strong>🔑 마스터 고속 키오스크</strong>
+                        <info>문제 해결 제한 시간 연장 (15초 → 25초)</info>
+                    </div>
+                    <button class="buyBtn" id="item_kiosk" onclick="buyItem('kiosk', 3500)">💰 3500</button>
+                </div>
+            </div>
+            <button class="closeModalBtn" onclick="closeModal('shopModal')">상점 나가기</button>
+        </div>
+
+        <!-- 게임 오버 모달 -->
+        <div id="gameOverModal" class="modal">
+            <h2>⚠️ 서비스 영업 정지</h2>
+            <p style="margin-top: 10px; color: #475569; line-height: 1.5;">고객 만족도가 대폭 하락하여 호텔 평가 평점이 미달되었습니다. 매뉴얼을 다시 숙지하세요.</p>
+            <button id="restartBtn">재도전하기</button>
+        </div>
+
+        <!-- 타이머 영역 -->
+        <div id="timerContainer">
+            <div id="timerBar"></div>
+        </div>
+
+        <div id="guest">
+            <div class="guestAvatar">👨‍💼</div>
+            <div class="guestNation">🇺🇸 American Guest</div>
+        </div>
+
+        <div id="desk">
+            <div id="player">😀</div>
+            <div id="deskTitle">FRONT DESK</div>
+        </div>
+    </div>
+
+    <div id="dialog">
+        <div id="speech">Welcome.</div>
+        <button id="translateBtn">번역 확인 (AI)</button>
+        <div id="translationBox"></div>
+        <div id="answers"></div>
+        <div id="result"></div>
+    </div>
+</div>
+
+<script>
+// 성급별 열람 매뉴얼 데이터
+const guideData = [
+    { level: 1, text: "🍽️ 레스토랑 : 1층 (조식 운영시간 07:00 ~ 10:00)" },
+    { level: 1, text: "☕ 로비 라운지 카페 : 2층 (09:00 ~ 22:00)" },
+    { level: 2, text: "🏊 실내외 온수 수영장 : 3층 (객실 번호 확인 후 입장)" },
+    { level: 2, text: "🛜 호텔 통합 와이파이 : 네트워크명 GRAND_FREE (비밀번호 없음)" },
+    { level: 3, text: "🔑 정규 체크아웃 시간 : 오전 11:00 (레이트 체크아웃 시간당 2만원)" },
+    { level: 3, text: "🏋️ 피트니스 및 사우나 : 4층 (안전을 위해 운동화 필수 지참)" },
+    { level: 4, text: "🧳 무료 수하물 보관(Luggage) : 1층 안내 데스크 인근 벨데스크" },
+    { level: 4, text: "🛎️ 인룸 다이닝(룸서비스) : 24시간 상시 가동 (객실 전화기 내 0번)" },
+    { level: 5, text: "🥂 프리미엄 VIP 라운지 : 최고층 20층 (익스클루시브 카드키 스캔 필요)" },
+    { level: 5, text: "🚌 인천공항 왕복 셔틀버스 : 매시 정각 정문 로터리 출발 (티켓 지참)" }
+];
+
+// 차등 점수제 기반 확장 실무 시나리오
+const guests = [
+    // ==================== ⭐ 1성급 문항 (레스토랑: 1층 07~10시 / 카페: 2층 09~22시) ====================
+    {
+        reqLevel: 1, avatar:"🍽️", nation:"🇺🇸 미국 고객",
+        question: "What time does the breakfast restaurant open and close?",
+        translation: "조식 레스토랑 운영 시간이 어떻게 되나요?",
+        options: [
+            { text: "It is open from 07:00 AM to 10:00 AM on the 1st floor, sir.", type: "best", fb: "안내서에 적힌 조식 시간(07:00~10:00)과 1층 위치를 정확히 안내했습니다." },
+            { text: "Breakfast is served from 06:00 AM to 09:00 AM on the 1st floor.", type: "good", fb: "위치는 맞으나 운영 시간을 잘못 안내하여 혼란을 줍니다." },
+            { text: "We serve breakfast on the 2nd floor until noon.", type: "bad", fb: "층수와 시간 모두 안내서와 다른 심각한 오안내입니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"☕", nation:"🇬🇧 영국 고객",
+        question: "Is the lobby lounge cafe open now? It's 10:30 PM.",
+        translation: "지금 밤 10시 반인데 로비 라운지 카페 이용할 수 있나요?",
+        options: [
+            { text: "I'm sorry. The cafe on the 2nd floor closes at 22:00 (10:00 PM).", type: "best", fb: "안내서 규정(09:00~22:00)에 근거하여 마감되었음을 정확히 고지했습니다." },
+            { text: "Yes, the cafe on the 2nd floor is open 24 hours.", type: "good", fb: "층수는 맞췄으나 마감 시간을 몰라 손님을 헛걸음하게 만듭니다." },
+            { text: "The cafe is on the 1st floor and it is closed now.", type: "bad", fb: "카페의 위치(2층)조차 제대로 파악하지 못했습니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"🥐", nation:"🇨🇦 캐나다 고객",
+        question: "Where should I go to eat breakfast tomorrow morning?",
+        translation: "내일 아침에 조식을 먹으려면 어디로 가야 하나요?",
+        options: [
+            { text: "Please visit our restaurant located on the 1st floor.", type: "best", fb: "안내서에 명시된 레스토랑의 정확한 위치(1층)를 알려주었습니다." },
+            { text: "Breakfast is served at the 2nd floor cafe lounge.", type: "good", fb: "조식 장소는 카페가 아닌 1층 레스토랑이므로 오안내입니다." },
+            { text: "Our restaurant is in the basement floor.", type: "bad", fb: "호텔 시설의 위치를 완전히 잘못 파악하고 있습니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"⏰", nation:"🇦🇺 호주 고객",
+        question: "Can I grab coffee at the lobby lounge cafe at 8:30 AM?",
+        translation: "오전 8시 반에 로비 라운지 카페에서 커피를 살 수 있나요?",
+        options: [
+            { text: "No, sir. The cafe opens at 09:00 AM on the 2nd floor.", type: "best", fb: "카페 오픈 시간(09:00)을 매뉴얼대로 정확히 숙지하여 안내했습니다." },
+            { text: "Yes, the cafe opens at 08:00 AM on the 2nd floor.", type: "good", fb: "오픈 시간을 잘못 알고 있어 고객이 문 닫힌 매장에서 대기하게 만듭니다." },
+            { text: "Sure, the cafe is on the 1st floor and it runs 24 hours.", type: "bad", fb: "위치와 시간 모두 매뉴얼과 불일치하는 무책임한 답변입니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"🍳", nation:"🇸🇬 싱가포르 고객",
+        question: "It's 7:30 AM. Can I have breakfast right now?",
+        translation: "지금 오전 7시 반인데 조식 식사가 가능한가요?",
+        options: [
+            { text: "Yes, breakfast is currently being served at the 1st-floor restaurant.", type: "best", fb: "조식 운영 시간(07:00~10:00) 이내이므로 정상 이용 가능함을 1층 위치와 함께 완벽히 안내했습니다." },
+            { text: "Yes, but you have to go to the 2nd floor cafe.", type: "good", fb: "시간은 맞으나 조식 장소를 오안내했습니다." },
+            { text: "No, breakfast starts at 09:00 AM.", type: "bad", fb: "조식 시작 시간(07:00)을 잘못 파악하여 고객의 권리를 제한했습니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"🍵", nation:"🇯🇵 일본 고객",
+        question: "ロビーラウンジカフェは何階にありますか？",
+        translation: "로비 라운지 카페는 몇 층에 있나요?",
+        options: [
+            { text: "カフェは2階にございます。営業時間は09:00から22:00までです。", type: "best", fb: "카페의 정확한 층수(2층)와 영업시간을 매뉴얼에 근거하여 완벽히 답변했습니다." },
+            { text: "カフェは1階のロ비에 있습니다.", type: "good", fb: "이름이 로비 라운지라 1층으로 착각하기 쉬우나 매뉴얼상 2층이므로 오답입니다." },
+            { text: "カフェは4階のサウナの隣にあります。", type: "bad", fb: "4층은 피트니스/사우나 구역입니다. 시설 파악 능력이 부족합니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"🥞", nation:"🇨🇳 중국 고객",
+        question: "现在是早上9点半，餐厅还提供早餐吗？",
+        translation: "지금 오전 9시 반인데, 레스토랑에서 아직 조식 제공하나요?",
+        options: [
+            { text: "是的，早餐供应 1층 에서 10:00 까지 제공되므로 입장 가능하십니다.", type: "best", fb: "조식 마감 시간인 10시 전이므로 신속히 1층으로 안내한 정석 대처입니다." },
+            { text: "不行，早餐 9시 에 이미 마감되었습니다.", type: "good", fb: "마감 시간을 잘못 알고 고객의 식사 기회를 박탈했습니다." },
+            { text: "可以，早餐 2층 에서 24시간 내내 제공됩니다.", type: "bad", fb: "장소와 시간 규칙을 모두 왜곡한 오안내입니다." }
+        ]
+    },
+    {
+        reqLevel: 1, avatar:"🥤", nation:"🇫🇷 프랑스 고객",
+        question: "Where is the lobby lounge cafe located?",
+        translation: "로비 라운지 카페는 어디에 있나요?",
+        options: [
+            { text: "It is located on the 2nd floor, open from 09:00 to 22:00.", type: "best", fb: "안내서 1성급 매뉴얼의 카페 위치(2층)와 시간을 빈틈없이 가이드했습니다." },
+            { text: "It is on the 1st floor next to the front desk.", type: "good", fb: "이름에 속아 1층이라고 잘못 안내한 케이스입니다." },
+            { text: "It is on the 3rd floor next to the pool.", type: "bad", fb: "3층은 수영장 구역입니다. 매뉴얼 숙지 미달입니다." }
+        ]
+    },
+
+    // ==================== ⭐ 2성급 문항 (수영장: 3층, 객실번호 확인 / 와이파이: GRAND_FREE, 비번없음) ====================
+    {
+        reqLevel: 2, avatar:"🏊", nation:"🇺🇸 미국 고객",
+        question: "Where is the swimming pool, and how can I enter?",
+        translation: "수영장은 어디에 있고 어떻게 입장하나요?",
+        options: [
+            { text: "The pool is on the 3rd floor. Please provide your room number upon entrance.", type: "best", fb: "안내서 규칙대로 3층 위치와 '객실 번호 확인' 절차를 정확히 안내했습니다." },
+            { text: "The pool is on the 3rd floor. You need an exclusive card key to open the door.", type: "good", fb: "층수는 맞으나, 전용 카드키가 필요한 곳은 5성급 VIP 라운지이므로 오안내입니다." },
+            { text: "It is on the 4th floor and entry is completely free without check.", type: "bad", fb: "4층은 피트니스 구역입니다. 위치와 입장 조건 모두 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"🛜", nation:"🇬🇧 영국 고객",
+        question: "What is the Wi-Fi network name and password here?",
+        translation: "여기 와이파이 이름이랑 비밀번호가 어떻게 되나요?",
+        options: [
+            { text: "The network name is GRAND_FREE, and there is no password required.", type: "best", fb: "안내서 2성급 규칙인 'GRAND_FREE'와 '비밀번호 없음'을 정확히 매칭했습니다." },
+            { text: "The name is HOTEL_GUEST, and the password is your room number.", type: "good", fb: "일반적인 호텔 방식을 유추했으나, 본 호텔 매뉴얼 규정과는 다릅니다." },
+            { text: "It is GRAND_VIP and it requires a premium paid ticket.", type: "bad", fb: "무료 와이파이를 유료 서비스로 오안내하여 민원을 유발합니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"🤽", nation:"🇨🇦 캐나다 고객",
+        question: "Do I have to pay an extra fee to use the hot water pool?",
+        translation: "온수 수영장을 이용하려면 추가 요금을 내야 하나요?",
+        options: [
+            { text: "No, it is free on the 3rd floor. We just need to verify your room number.", type: "best", fb: "수영장 이용 시 별도 비용 없이 객실 번호만 확인하면 됨을 완벽히 인지했습니다." },
+            { text: "Yes, it costs 20,000 KRW per hour to enter the pool.", type: "good", fb: "시간당 2만원 규정은 3성급 레이트 체크아웃 규정이므로 오안내입니다." },
+            { text: "The pool is closed for maintenance today, so you cannot use it.", type: "bad", fb: "매뉴얼에 없는 거짓 정보로 임의 거절을 처리했습니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"📱", nation:"🇦🇺 호주 고객",
+        question: "I can't connect to the Wi-Fi. It keeps asking for a password.",
+        translation: "와이파이 연결이 안 돼요. 비밀번호를 입력하라고 나오는데요.",
+        options: [
+            { text: "Please connect to 'GRAND_FREE'. It is an open network with no password.", type: "best", fb: "고객이 다른 네트워크를 잡았음을 캐치하고 매뉴얼의 네트워크명을 정확히 짚어주었습니다." },
+            { text: "The password is '12345678'. Please try again.", type: "good", fb: "임의의 가짜 비밀번호를 안내하여 보안 문제를 유발할 뻔했습니다." },
+            { text: "You must buy a Wi-Fi card key at the 4th-floor fitness desk.", type: "bad", fb: "매뉴얼에 없는 황당한 유료 규정을 지어내어 응대했습니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"👙", nation:"🇸🇬 싱가포르 고객",
+        question: "Is there an outdoor heated pool here? Where is it?",
+        translation: "여기에 야외 온수 수영장도 있나요? 어디로 가야 하죠?",
+        options: [
+            { text: "Yes, our indoor and outdoor heated pools are located on the 3rd floor.", type: "best", fb: "실내외 온수 수영장이 3층에 통합 운영된다는 매뉴얼 내용을 완벽히 확인했습니다." },
+            { text: "The indoor pool is on the 3rd floor, but the outdoor one is on the 20th floor.", type: "good", fb: "20층은 VIP 라운지입니다. 수영장 위치를 혼동했습니다." },
+            { text: "We only have a cold water pool in the basement.", type: "bad", fb: "온수 수영장 규칙을 무시하고 가짜 시설 정보를 제공했습니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"💻", nation:"🇯🇵 일본 고객",
+        question: "客室でノートパソコンを使いたいですが、無料のWi-Fiはありますか？",
+        translation: "객실에서 노트북을 쓰고 싶은데 무료 와이파이가 있나요?",
+        options: [
+            { text: "はい、'GRAND_FREE'という 네트워크가 있으며, 패스워드 없이 이용 가능하십니다.", type: "best", fb: "2성급 와이파이 표준 규칙을 명확하고 공손하게 외국어로 전달했습니다." },
+            { text: "はい、2階의 로비 카페에 오셔야만 무료 와이파이가 가능합니다.", type: "good", fb: "객실에서도 통합 와이파이 연결이 가능한데 공간을 제한하여 오안내했습니다." },
+            { text: "いいえ、当ホテルはWi-Fiサービスを一切提供しておりません。", type: "bad", fb: "기본 제공 인프라 자체를 부정하는 최악의 답변입니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"🩳", nation:"🇨🇳 중국 고객",
+        question: "请问去3楼游泳池的话，需要带什么凭证吗？",
+        translation: "3층 수영장에 갈 때 어떤 증명서나 서류를 챙겨가야 하나요?",
+        options: [
+            { text: "不需要特殊凭证，只需在前台报出您的 룸 넘버(객실 번호) 即可。", type: "best", fb: "수영장 입장 조건인 '객실 번호 확인' 매뉴얼을 칼같이 지켜 응대했습니다." },
+            { text: "您必须带上购买早餐的 1층 레스토랑 티켓을 가져오셔야 합니다.", type: "good", fb: "조식 티켓과 수영장 규정을 엉뚱하게 결합한 오답입니다." },
+            { text: "您必须持有 20층 VIP 专属卡片 才能进入泳池。", type: "bad", fb: "일반 투숙객 수영장에 VIP 전용 카드키 조건을 대입하여 진입을 막았습니다." }
+        ]
+    },
+    {
+        reqLevel: 2, avatar:"📶", nation:"🇫🇷 프랑스 고객",
+        question: "What is the name of the hotel's integrated Wi-Fi?",
+        translation: "호텔 통합 와이파이 이름이 정확히 무엇인가요?",
+        options: [
+            { text: "It is 'GRAND_FREE', and it has no password.", type: "best", fb: "매뉴얼에 적힌 네트워크명(GRAND_FREE) 대소문자 표기까지 정확하게 파악했습니다." },
+            { text: "It is 'FREE_HOTEL_WIFI' with no password.", type: "good", fb: "이름을 유사하게 지어내어 혼선을 주는 오답입니다." },
+            { text: "It is 'GRAND_LOUNGE_2F'.", type: "bad", fb: "2층 카페 구역 와이파이로 오해하여 통합망 이름을 잘못 가이드했습니다." }
+        ]
+    },
+
+    // ==================== ⭐ 3성급 문항 (체크아웃: 오전 11:00, 시간당 2만원 / 피트니스: 4층, 운동화 필수) ====================
+    {
+        reqLevel: 3, avatar:"🔑", nation:"🇺🇸 미국 고객",
+        question: "What is the standard check-out time, and can I extend it?",
+        translation: "정규 체크아웃 시간이 몇 시고, 연장할 수 있나요?",
+        options: [
+            { text: "Standard check-out is 11:00 AM. Extension costs 20,000 KRW per hour.", type: "best", fb: "정규 시간(11:00)과 레이트 체크아웃 비용(시간당 2만원) 매뉴얼을 100% 완벽히 안내했습니다." },
+            { text: "Check-out is at noon (12:00 PM). Extension is free of charge.", type: "good", fb: "시간과 비용 규정 모두 매뉴얼과 매칭되지 않아 호텔 수익에 손해를 끼칩니다." },
+            { text: "Check-out is 11:00 AM, and extension is strictly impossible.", type: "bad", fb: "유료 연장 규정이 존재함에도 불가능하다고 딱라 자른 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"🏋️", nation:"🇬🇧 영국 고객",
+        question: "Where is the fitness center, and can I work out in these sandals?",
+        translation: "피트니스 센터가 어디고, 이 샌들 신고 운동해도 되나요?",
+        options: [
+            { text: "It is on the 4th floor. For safety, sneakers are strictly mandatory.", type: "best", fb: "피트니스 위치(4층)와 핵심 규정인 '안전을 위해 운동화 필수 지참'을 정확히 고지했습니다." },
+            { text: "It is on the 4th floor. Sandals are fine if you are careful.", type: "good", fb: "위치는 맞췄으나 안전 매뉴얼 규정을 위반하여 사고 리스크를 방치했습니다." },
+            { text: "It is on the 3rd floor next to the pool, and any shoes are fine.", type: "bad", fb: "3층은 수영장입니다. 위치와 신발 규정 모두 완전한 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"💰", nation:"🇨🇦 캐나다 고객",
+        question: "I want to check out at 1:00 PM today instead of 11:00 AM. How much is it?",
+        translation: "오전 11시 말고 오늘 오후 1시에 체크아웃하고 싶어요. 비용이 얼마죠?",
+        options: [
+            { text: "Since it is a 2-hour extension from 11:00 AM, the fee will be 40,000 KRW.", type: "best", fb: "시간당 2만원 규칙을 기반으로 2시간 연장 비용(4만원)을 정확하게 계산해 냈습니다." },
+            { text: "It will cost 20,000 KRW in total for the extension.", type: "good", fb: "시간당 금액을 총액으로 오해하여 빌링(Billing) 실수를 저질렀습니다." },
+            { text: "Late check-out up to 1 PM is completely free for our guests.", type: "bad", fb: "매뉴얼에 명시된 유료 규정을 무시하고 무료로 처리하려는 심각한 부주의입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"🧘", nation:"🇦🇺 호주 고객",
+        question: "Is the sauna on the 4th floor? What should I bring?",
+        translation: "4층에 사우나도 있나요? 무얼 챙겨가야 하죠?",
+        options: [
+            { text: "Yes, the fitness and sauna are on the 4th floor. Please bring sneakers if you use the gym.", type: "best", fb: "사우나가 4층 피트니스와 함께 있다는 점과 운동화 필수 규정을 세트로 잘 설명했습니다." },
+            { text: "The sauna is on the 3rd floor next to the heated pool.", type: "good", fb: "수영장과 사우나 위치를 혼동하여 3층으로 잘못 가이드했습니다." },
+            { text: "Yes, it's on the 4th floor, but you must wear your room slippers inside the gym.", type: "bad", fb: "슬리퍼 착용은 운동화 필수 규정과 정면 배치되는 위험한 응대입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"🕒", nation:"🇸🇬 싱가포르 고객",
+        question: "Can I stay in my room until 3:00 PM? My flight is late at night.",
+        translation: "비행기가 늦은 밤이라서 오후 3시까지 방에 머무를 수 있을까요?",
+        options: [
+            { text: "Yes, you can extend from 11:00 AM. A 4-hour extension charge of 80,000 KRW applies.", type: "best", fb: "11시 기준 4시간 연장 금액(시간당 2만×4=8만원) 규정을 완벽하게 산출했습니다." },
+            { text: "Yes, you can stay until 3 PM for a flat rate of 20,000 KRW.", type: "good", fb: "누적 시간이 아닌 1회성 2만원으로 오인하여 요금을 덜 계산했습니다." },
+            { text: "No, everyone must vacate the room by 11:00 AM under government law.", type: "bad", fb: "존재하지 않는 가짜 법률 규칙을 대어 고객의 정당한 연장 요청을 강제 기각했습니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"👟", nation:"🇯🇵 일본 고객",
+        question: "4階のフィットネスセンターに行きたいですが、靴の規定はありますか？",
+        translation: "4층 피트니스 센터에 가고 싶은데 신발 규정이 따로 있나요?",
+        options: [
+            { text: "はい、安全のため運動靴(스니커즈)の着用が必須となっております。", type: "best", fb: "안내서 3성급 규칙의 '안전을 위해 운동화 필수 지참'을 정확하게 리마인드 시켰습니다." },
+            { text: "いいえ、客室のスリッパのままお越しいただいて構いません。", type: "good", fb: "룸 슬리퍼는 금지 품목입니다. 고객 안전 규정 숙지가 미흡합니다." },
+            { text: "はい、3階のプール用のサンダルを履いてください。", type: "bad", fb: "수영장 샌들을 신고 헬스장에 가라고 유도한 엉뚱한 매칭 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"⏳", nation:"🇨🇳 중국 고객",
+        question: "请问正规退房时间是几点？晚退房怎么收费？",
+        translation: "정규 퇴방(체크아웃) 시간이 몇 시고 늦으면 요금이 어떻게 되나요?",
+        options: [
+            { text: "正规退房是上午11:00。延迟退房每小时加收 2만ウォン(2만원)。", type: "best", fb: "매뉴얼에 기재된 11:00 시간표와 시간당 2만원 부과 원칙을 명료하게 답했습니다." },
+            { text: "退房是下午12:00。每小时加收 3만ウォン。", type: "good", fb: "4성급이나 다른 기준의 요금과 시간을 헷갈려 잘못 안내한 케이스입니다." },
+            { text: "退房是上午10:00。延迟退房不需要交钱。", type: "bad", fb: "시간은 앞당겨 부르고 요금은 누락시켜 고객과 호텔 모두에게 피해를 주는 오안내입니다." }
+        ]
+    },
+    {
+        reqLevel: 3, avatar:"🏃", nation:"🇫🇷 프랑스 고객",
+        question: "I want to exercise on the 4th floor. Do you provide free rented running shoes?",
+        translation: "4층에서 운동하고 싶은데 대여용 러닝화를 무료로 빌려주나요?",
+        options: [
+            { text: "No, sir. Guests must bring their own sneakers for the 4th-floor fitness.", type: "best", fb: "매뉴얼상 '운동화 필수 지참(본인 지참 의무)'이 원칙임을 정확히 안내했습니다." },
+            { text: "Yes, we have all sizes available for free at the 1st floor desk.", type: "good", fb: "제공하지 않는 신발 대여 서비스를 확답하여 현장 혼란을 초래할 수 있습니다." },
+            { text: "You can just exercise barefoot if you don't have shoes.", type: "bad", fb: "맨발 운동 유도는 헬스장 안전 규정상 심각한 안전사고 유발 행위입니다." }
+        ]
+    },
+
+    // ==================== ⭐ 4성급 문항 (수하물: 1층 안내데스크 인근 벨데스크, 무료 / 룸서비스: 24시간, 내선 0번) ====================
+    {
+        reqLevel: 4, avatar:"🧳", nation:"🇺🇸 미국 고객",
+        question: "Where can I store my heavy luggage before check-in, and how much is it?",
+        translation: "체크아웃 후에 무거운 짐을 맡겨둘 곳이 있나요? 비용은 얼마죠?",
+        options: [
+            { text: "You can store it for free at the Bell Desk near the 1st-floor information desk.", type: "best", fb: "1층 안내 데스크 인근 벨데스크 위치와 무료(Free) 규정을 완벽하게 매칭했습니다." },
+            { text: "Please use the paid lockers located on the 4th floor next to the sauna.", type: "good", fb: "4층은 피트니스 구역이며 짐 보관소가 아닙니다. 위치 및 유료 유도 오류입니다." },
+            { text: "We don't provide luggage storage. You should keep it in your room.", type: "bad", fb: "4성급 매뉴얼의 '무료 수하물 보관' 컨시어지 서비스 조항을 무시한 불친절입니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"🛎️", nation:"🇬🇧 영국 고객",
+        question: "I want to order a late-night snack in my room. When does it close and how do I call?",
+        translation: "방에서 야식을 주문하고 싶어요. 몇 시에 닫고 어디로 전화하나요?",
+        options: [
+            { text: "Our room service operates 24 hours. Please dial 0 on your room telephone.", type: "best", fb: "인룸 다이닝의 '24시간 상시 가동' 규정과 내선 번호 '0번'을 정확하게 연계 안내했습니다." },
+            { text: "It closes at 10:00 PM. Please dial 9 to reach the kitchen.", type: "good", fb: "10시 마감은 1층 조식이나 2층 카페와 혼동한 것이며, 번호도 틀렸습니다." },
+            { text: "It runs 24 hours, but you must come down to the 1st floor restaurant to order.", type: "bad", fb: "방으로 배달해 주는 룸서비스의 본질과 내선 주문 매뉴얼을 훼손한 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"👜", nation:"🇨🇦 캐나다 고객",
+        question: "Is the luggage storage service at the bell desk safe and free?",
+        translation: "벨데스크 수하물 보관 서비스는 안전하고 정말 공짜인가요?",
+        options: [
+            { text: "Yes, it is completely complimentary for our guests at the 1st-floor bell desk.", type: "best", fb: "매뉴얼 규정대로 1층 안내데스크 인근 벨데스크에서 무료 보관됨을 다시 확인해 주었습니다." },
+            { text: "It is safe, but we charge a maintenance fee of 20,000 KRW per bag.", type: "good", fb: "시간당 연장금액(2만원) 수치를 수하물 요금에 잘못 대입하여 요금 과다 청구 민원을 유발했습니다." },
+            { text: "No, it is at your own risk. The lobby is an open area.", type: "bad", fb: "호텔 관리 책임 영역인 벨데스크의 신뢰도를 바닥으로 떨어뜨리는 부적절한 언행입니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"🥩", nation:"🇦🇺 호주 고객",
+        question: "Can I order a steak via room service at 3:00 AM?",
+        translation: "새벽 3시에도 룸서비스로 스테이크 주문이 가능한가요?",
+        options: [
+            { text: "Yes, sir. In-room dining is available 24 hours a day by dialing 0.", type: "best", fb: "새벽 3시도 '24시간 상시 가동' 범위에 포함되므로 내선 0번 안내와 함께 올바르게 승인했습니다." },
+            { text: "Yes, but at 3 AM you must call the 2nd floor cafe lounge.", type: "good", fb: "카페는 22시에 문을 닫으므로 새벽 3시에는 연결할 수 없습니다." },
+            { text: "No, our kitchen operates strictly from 07:00 AM to 10:00 AM.", type: "bad", fb: "조식 뷔페 운영 시간을 룸서비스 전체 운영 시간으로 오인하여 잘못 거절했습니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"🎒", nation:"🇸🇬 싱가포르 고객",
+        question: "Where is the bell desk located to drop off my backpack?",
+        translation: "배낭을 좀 맡겨두려는데 벨데스크가 어디 박혀있나요?",
+        options: [
+            { text: "The Bell Desk is located right next to the 1st-floor main information desk.", type: "best", fb: "안내서 내용 그대로 '1층 안내 데스크 인근'이라는 공간 단서를 명확히 짚어주었습니다." },
+            { text: "Please go to the 20th floor VIP lounge desk to drop it off.", type: "good", fb: "일반 수하물 보관 장소를 최고층 VIP 라운지로 오안내하여 고객 동선을 꼬았습니다." },
+            { text: "It is located inside the 4th floor fitness changing room.", type: "bad", fb: "피트니스 탈의실은 개인 사물함 구역이지 수하물 벨데스크가 아닙니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"☎️", nation:"🇯🇵 일본 고객",
+        question: "客室からルームサービスを頼む時、電話番号は何番ですか？",
+        translation: "객실에서 룸서비스를 시킬 때 전화번호가 몇 번인가요?",
+        options: [
+            { text: "客室の電話機から「0番」を押していただければ、24時間いつでもつながります。", type: "best", fb: "매뉴얼 핵심 키워드인 '내선 번호 0번'과 '24시간 상시 가동'을 외국어로 정밀하게 매칭했습니다." },
+            { text: "客室の電話から「1番」を押して1階レストランにつなげてください。", type: "good", fb: "내선 번호를 잘못 알려주어 고객이 엉뚱한 부서로 통화하게 만듭니다." },
+            { text: "電話番号はありません。2階のカフェまで直接注文しに行ってください。", type: "bad", fb: "전화 주문 시스템 인프라 자체를 부정하고 대면 주문을 강요한 낙제점 답변입니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"🧳", nation:"🇨🇳 중국 고객",
+        question: "我想免费寄存大件行李，应该去几楼找哪个柜台？",
+        translation: "대형 수하물을 무료로 맡기고 싶은데 몇 층 어떤 카운터로 가야 하죠?",
+        options: [
+            { text: "请前往 1楼 信息服务台旁的 벨데스크(行李寄存处) 即可办理免费寄存。", type: "best", fb: "매뉴얼 지식(1층 안내 데스크 인근 벨데스크)을 결합하여 완벽하게 위치와 비용을 고지했습니다." },
+            { text: "请前往 3楼 游泳池服务台，那里提供免费寄存服务。", type: "good", fb: "3층 수영장은 수하물 보관 장소가 아니므로 부서 간 소통 미스 및 오안내입니다." },
+            { text: "没有免费寄存，您需要支付每小时 2만원 의 보관 비용을 내야 합니다.", type: "bad", fb: "무료 서비스를 유료 연장 규정 금액과 매칭하여 잘못 청구하려 한 심각한 불친절입니다." }
+        ]
+    },
+    {
+        reqLevel: 4, avatar:"🍽️", nation:"🇫🇷 프랑스 고객",
+        question: "Can I get food delivered to my room through the in-room dining system at midnight?",
+        translation: "자정(밤 12시)에도 인룸 다이닝 시스템을 통해 방으로 음식을 배달 시킬 수 있나요?",
+        options: [
+            { text: "Yes, it is available 24 hours a day. Please dial 0 on your room phone.", type: "best", fb: "자정도 24시간 범위에 해당하므로 내선 0번과 함께 정석대로 안내했습니다." },
+            { text: "Yes, but at midnight only the 2nd-floor cafe lounge food can be delivered.", type: "good", fb: "2층 카페는 22시에 종료되므로 밤 12시에는 음식 공급이 불가합니다." },
+            { text: "No, room service stops at 10:00 PM along with the 1st-floor restaurant.", type: "bad", fb: "레스토랑 마감 시각과 룸서비스 상시 가동 규칙을 혼동하여 오안내를 냈습니다." }
+        ]
+    },
+
+    // ==================== ⭐ 5성급 문항 (VIP 라운지: 최고층 20층, 카드키 스캔 / 셔틀버스: 매시 정각 정문, 티켓 지참) ====================
+    {
+        reqLevel: 5, avatar:"🥂", nation:"🇺🇸 미국 고객",
+        question: "Where is the Premium VIP Lounge, and what do I need to enter?",
+        translation: "프리미엄 VIP 라운지가 어디에 있고 들어가려면 무엇이 필요한가요?",
+        options: [
+            { text: "It is on the highest 20th floor. You must scan your exclusive card key to enter.", type: "best", fb: "최고층 20층 위치와 '익스클루시브 카드키 스캔 필요' 규정을 팩트대로 완벽 가이드했습니다." },
+            { text: "It is on the 4th floor. Anyone staying in our hotel can enter freely.", type: "good", fb: "4층은 피트니스 구역입니다. 층수와 전용 키 스캔 제한 조건을 대거 빠뜨린 오안내입니다." },
+            { text: "It is on the 1st floor, and you just need to state your room number.", type: "bad", fb: "수영장 입장 조건(3층, 객실번호)과 VIP 라운지 조건을 완전히 꼬아서 만든 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"🚌", nation:"🇬🇧 영국 고객",
+        question: "Where and when does the Incheon Airport shuttle bus depart, and do I need anything?",
+        translation: "인천공항 셔틀버스는 언제 어디서 출발하고 필요한 게 있나요?",
+        options: [
+            { text: "It departs every hour on the hour from the front gate rotary. Please bring your ticket.", type: "best", fb: "매시 정각, 정문 로터리 출발 위치, 그리고 '티켓 지참' 의무까지 매뉴얼 조건 3개를 완벽히 채웠습니다." },
+            { text: "It leaves from the 1st floor bell desk whenever a guest calls for it. It is free.", type: "good", fb: "정기 셔틀을 콜택시처럼 오안내하여 버스 운영 부서에 업무 마비를 초래할 수 있습니다." },
+            { text: "It departs from the 3rd floor pool area every 30 minutes. No ticket needed.", type: "bad", fb: "버스가 3층 수영장에서 출발한다는 해괴망측한 오안내로 전형적인 컴플레인을 유발합니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"👑", nation:"🇨🇦 캐나다 고객",
+        question: "I want to visit the top floor lounge. Can I just push the 20th-floor elevator button?",
+        translation: "최고층 라운지에 가고 싶은데 그냥 엘리베이터 20층 버튼 누르면 눌리나요?",
+        options: [
+            { text: "You can ride up, but an exclusive card key scan is required to open the 20th-floor VIP lounge.", type: "best", fb: "최고층 20층 라운지의 핵심 보안 조건인 '익스클루시브 카드키 스캔' 매뉴얼을 명확히 리마인드했습니다." },
+            { text: "No, the elevator only goes up to the 4th floor fitness center for normal cards.", type: "good", fb: "20층까지 층수 이동 자체를 막아버리는 왜곡된 안내 방식입니다." },
+            { text: "Yes, it is open to the public without any card verification or scanning.", type: "bad", fb: "VIP 보안 구역의 출입 통제 매뉴얼을 완전히 위반하여 호텔 보안 사고를 유발할 뻔했습니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"🚐", nation:"🇦🇺 호주 고객",
+        question: "I missed the 1:00 PM airport shuttle! When is the next bus coming?",
+        translation: "오후 1시 공항 셔틀을 놓쳤어요! 다음 차는 언제 오나요?",
+        options: [
+            { text: "The next bus will depart at exactly 2:00 PM, as it runs every hour on the hour from the front gate.", type: "best", fb: "매시 정각 출발 규정에 의거하여 1시 다음 차인 2:00 PM 타임테이블을 정확하게 유추해 안내했습니다." },
+            { text: "The shuttle runs continuously every 10 minutes from the front rotary.", type: "good", fb: "셔틀 배차 간격을 임의로 대폭 줄여 안내하여 고객이 정문에서 긴 시간 항의하게 만듭니다." },
+            { text: "There is only one shuttle a day, so you must wait until tomorrow morning.", type: "bad", fb: "상시 정각 운행 서비스를 1일 1회 서비스로 극단적으로 축소 왜곡한 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"🥂", nation:"🇸🇬 싱가포르 고객",
+        question: "What is special about the lounge on the 20th floor?",
+        translation: "20층에 있는 라운지는 어떤 특별한 조건이 있나요?",
+        options: [
+            { text: "It is a Premium VIP Lounge on the highest floor, requiring an exclusive card key to access.", type: "best", fb: "5성급 최고 난이도 매뉴얼의 단서인 최고층 20층, 프리미엄 VIP, 익스클루시브 키 세 조건을 모두 관통했습니다." },
+            { text: "It is a lobby lounge cafe that serves free coffee from 09:00 to 22:00.", type: "good", fb: "1성급 매뉴얼의 2층 로비 라운지 카페와 5성급 20층 VIP 라운지를 혼동한 치명적 말장난에 걸려들었습니다." },
+            { text: "It is an indoor pool area where you just state your room number.", type: "bad", fb: "20층 시설을 3층 수영장 시설로 오매칭하여 가이드라인을 무너뜨렸습니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"🎫", nation:"🇯🇵 일본 고객",
+        question: "仁川空港行きのシャトルバスに乗るために、チケットは必要ですか？どこで乗りますか？",
+        translation: "인천공항행 셔틀버스를 타기 위해 티켓이 필요한가요? 어디서 타죠?",
+        options: [
+            { text: "はい、チケットの持参が必要でございます。正門ロータリーから毎時正刻に出発いたします。", type: "best", fb: "티켓 지참 필수 규정과 매시 정각, 정문 로터리라는 탑승 위치 규칙을 일어 매뉴얼로 완벽히 제공했습니다." },
+            { text: "いいえ、チケットは不要です。4階のフィットネスの前で待ってください。", type: "good", fb: "버스를 4층 헬스장 앞에서 타라는 말도 안 되는 동선 파괴 및 티켓 오안내입니다." },
+            { text: "はい、チケットが必要です。20階のVIPラウンジの中で乗車します。", type: "bad", fb: "버스를 20층 라운지 안에서 타라는 물리적으로 불가능한 안내를 지어낸 최악의 오답입니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"💳", nation:"🇨🇳 중국 고객",
+        question: "请问去20楼的 VIP 行政酒廊，可以用普通的房间钥匙开门吗？",
+        translation: "20층 VIP 행정 라운지에 갈 때 일반 객실 열쇠(카드키)로 문을 열 수 있나요?",
+        options: [
+            { text: "不可以，普通的房卡无法进入。您必须在前台办理专属的 익스클루시브 카드키 并在高层扫描。", type: "best", fb: "일반 키와 차별화되는 '익스클루시브 카드키 스캔 필요' 규정을 명확히 안내하여 보안 규칙을 사수했습니다." },
+            { text: "可以的，只要报出您的 룸 넘버(객실 번호) 就可以直接推门进去。", type: "good", fb: "3층 수영장 프리패스 규칙을 20층 VIP 보안 구역에 잘못 이식하여 보안을 무력화했습니다." },
+            { text: "不需要钥匙，20楼大门是全天候 24시간 自动敞开의 开放区域。", type: "bad", fb: "상시 개방 구역이 아님에도 허위 정보를 제공하여 VIP 전용 VIP 자산을 노출시켰습니다." }
+        ]
+    },
+    {
+        reqLevel: 5, avatar:"🚍", nation:"🇫🇷 프랑스 고객",
+        question: "Where exactly does the Incheon Airport shuttle bus pick up passengers?",
+        translation: "인천공항 셔틀버스의 정확한 승차 탑승 위치가 로비 내부인가요, 어디인가요?",
+        options: [
+            { text: "It picks up passengers at the front gate rotary outside the main entrance.", type: "best", fb: "안내서 5성급 셔틀 매뉴얼의 정확한 물리적 위치 단서인 '정문 로터리'를 한 치의 오차 없이 답변했습니다." },
+            { text: "It stops right in front of the 1st floor restaurant elevator hall.", type: "good", fb: "실내 엘리베이터 홀로 대형 버스를 대겠다는 황당한 공간 지각 오류형 답변입니다." },
+            { text: "You must take the elevator up to the 20th floor roof to board the shuttle bus.", type: "bad", fb: "셔틀버스를 20층 옥상 헬기장 같은 곳에서 타라고 안내하여 대형 사고를 칠 뻔한 오답입니다." }
+        ]
+    }
+];
+
+// 게임 글로벌 상태 설정
+let currentGuest;
+let money = 1000;
+let satisfaction = 100;
+let hotelLevel = 1;
+let isGameOver = false;
+
+// 업그레이드 아이템 구매 여부
+let upgrades = {
+    uniform: false,
+    carpet: false,
+    kiosk: false
+};
+
+// 타이머 변수
+let timerId;
+let timeLeft = 15;
+
+// 오디오 재생 기능 (Web Audio API 활용)
+function playSound(type) {
+    try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'best') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5 (도)
+            osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1); // E5 (미)
+            osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.2); // G5 (솔)
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+            osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.4);
+        } else if (type === 'good') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440.00, ctx.currentTime); // A4 (라)
+            osc.frequency.setValueAtTime(554.37, ctx.currentTime + 0.1); // C#5 (디)
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+            osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.3);
+        } else {
+            // bad 또는 시간초과 사운드
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(180, ctx.currentTime);
+            gain.gain.setValueAtTime(0.2, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+            osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.4);
+        }
+    } catch(e) { console.log(e); }
+}
+
+// 최고 점수 불러오기 및 세팅
+function loadHighScore() {
+    const saved = localStorage.getItem("hotel_high_money");
+    if(saved) {
+        document.getElementById("highMoney").innerText = parseInt(saved).toLocaleString();
+    }
+}
+
+function saveHighScore() {
+    const saved = localStorage.getItem("hotel_high_money") || 0;
+    if (money > parseInt(saved)) {
+        localStorage.setItem("hotel_high_money", money);
+        document.getElementById("highMoney").innerText = money.toLocaleString();
+    }
+}
+
+function updateMoneyUI(){
+    document.getElementById("money").innerHTML = "💰 " + money.toLocaleString() + "원";
+}
+
+function updateSatisfactionUI(){
+    document.getElementById("satisfaction").innerHTML = "😊 만족도: " + satisfaction + "%";
+}
+
+function updateHotelLevel(){
+    if(money >= 6000) hotelLevel = 5;
+    else if(money >= 3500) hotelLevel = 4;
+    else if(money >= 2200) hotelLevel = 3;
+    else if(money >= 1500) hotelLevel = 2;
+    else hotelLevel = 1;
+
+    document.getElementById("stars").innerHTML = "등급: " + "⭐".repeat(hotelLevel) + ` (${hotelLevel}성급 호텔)`;
+    renderGuide(); 
+}
+
+function renderGuide() {
+    const container = document.getElementById("guideItemsContainer");
+    container.innerHTML = "";
+    
+    guideData.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "guideItem";
+        if (hotelLevel >= item.level) {
+            div.innerHTML = item.text;
+            div.style.color = "#1e293b";
+        } else {
+            div.innerHTML = `🔒 [⭐${item.level}성급 오픈] 기밀 매뉴얼 잠김`;
+            div.style.color = "#94a3b8";
+        }
+        container.appendChild(div);
+    });
+}
+
+// 모달 제어 함수
+function openModal(id) {
+    document.getElementById(id).style.display = "block";
+}
+function closeModal(id) {
+    document.getElementById(id).style.display = "none";
+}
+
+// 아이템 구입 시스템
+function buyItem(type, cost) {
+    if(money >= cost && !upgrades[type]) {
+        money -= cost;
+        upgrades[type] = true;
+        updateMoneyUI();
+        
+        const btn = document.getElementById("item_" + type);
+        btn.innerText = "장착 완료";
+        btn.disabled = true;
+        btn.style.background = "#10b981";
+        
+        updateHotelLevel();
+        playSound('best');
+    } else {
+        alert("잔액이 부족하거나 이미 구매한 아이템입니다!");
+    }
+}
+
+// 타이머 구동 시스템
+function startTimer() {
+    clearInterval(timerId);
+    // 키오스크 업그레이드 여부에 따른 제한시간 동적 조정
+    const limit = upgrades.kiosk ? 25 : 15;
+    timeLeft = limit;
+    
+    timerId = setInterval(() => {
+        timeLeft--;
+        const percentage = (timeLeft / limit) * 100;
+        document.getElementById("timerBar").style.width = percentage + "%";
+        
+        if(timeLeft <= 0) {
+            clearInterval(timerId);
+            handleTimeOut();
+        }
+    }, 1000);
+}
+
+function handleTimeOut() {
+    if(isGameOver) return;
+    disableAnswerButtons();
+    
+    // 레드카펫 버프 여부에 따른 만족도 삭감 차별화
+    let penalty = upgrades.carpet ? 7 : 15;
+    satisfaction -= penalty;
+    if(satisfaction < 0) satisfaction = 0;
+    
+    playSound('bad');
+    updateSatisfactionUI();
+    
+    const result = document.getElementById("result");
+    result.innerHTML = "⏰ 제한시간 초과! 손님이 지쳐서 프론트를 떠났습니다.";
+    result.style.color = "#ef4444";
+    
+    if(satisfaction <= 0) { endGame(); return; }
+    setTimeout(generateGuest, 2000);
+}
+
+function disableAnswerButtons() {
+    const buttons = document.querySelectorAll(".answerBtn");
+    buttons.forEach(btn => btn.disabled = true);
+}
+
+// 손님 매칭 및 화면 생성
+function generateGuest(){
+    if(isGameOver) return;
+
+    const pool = guests.filter(g => g.reqLevel <= hotelLevel);
+    currentGuest = pool[Math.floor(Math.random() * pool.length)];
+
+    document.querySelector(".guestAvatar").innerHTML = currentGuest.avatar;
+    document.querySelector(".guestNation").innerHTML = currentGuest.nation;
+    document.getElementById("speech").innerHTML = `"${currentGuest.question}"`;
+    
+    document.getElementById("translationBox").style.display = "none";
+    document.getElementById("translationBox").innerHTML = `💡 <b>번역:</b> ${currentGuest.translation}`;
+    document.getElementById("result").innerHTML = "";
+
+    const answersDiv = document.getElementById("answers");
+    answersDiv.innerHTML = "";
+
+    // 삼지선다형 버튼 동적 드롭
+    currentGuest.options.forEach((opt, index) => {
+        const btn = document.createElement("button");
+        btn.className = "answerBtn";
+        btn.innerHTML = `${index + 1}. ${opt.text}`;
+        btn.onclick = () => checkAnswer(opt);
+        answersDiv.appendChild(btn);
+    });
+    
+    startTimer();
+}
+
+// 핵심 채점 및 보상 관리 엔진
+function checkAnswer(option){
+    if(isGameOver) return;
+    clearInterval(timerId);
+    disableAnswerButtons();
+
+    const result = document.getElementById("result");
+    let rewardModifier = upgrades.uniform ? 1.5 : 1.0; // 유니폼 효과
+
+    if(option.type === 'best') {
+        let earn = Math.round((currentGuest.vip ? 400 : 150) * rewardModifier);
+        money += earn;
+        if(satisfaction < 100) satisfaction += 4;
+        if(satisfaction > 100) satisfaction = 100;
+
+        result.innerHTML = `🌟 Best! ${option.fb} (+${earn}원)`;
+        result.style.color = "#22c55e";
+        playSound('best');
+    } 
+    else if(option.type === 'good') {
+        let earn = Math.round(50 * rewardModifier);
+        money += earn;
+        
+        result.innerHTML = `👍 Good. ${option.fb} (+${earn}원)`;
+        result.style.color = "#3b82f6";
+        playSound('good');
+    } 
+    else if(option.type === 'bad') {
+        let penalty = upgrades.carpet ? 7 : 15; // 카페트 효과
+        satisfaction -= penalty;
+        if(satisfaction < 0) satisfaction = 0;
+
+        result.innerHTML = `❌ Bad! ${option.fb} (만족도 -${penalty}%)`;
+        result.style.color = "#ef4444";
+        playSound('bad');
+    }
+
+    updateMoneyUI();
+    updateSatisfactionUI();
+    updateHotelLevel();
+    saveHighScore();
+
+    if(satisfaction <= 0) {
+        endGame();
+        return;
+    }
+
+    setTimeout(generateGuest, 2200);
+}
+
+function endGame() {
+    isGameOver = true;
+    clearInterval(timerId);
+    openModal("gameOverModal");
+}
+
+function resetGame() {
+    money = 1000;
+    satisfaction = 100;
+    hotelLevel = 1;
+    isGameOver = false;
+    
+    // 아이템 보유 상황 초기화 및 상점 UI 복원
+    upgrades = { uniform: false, carpet: false, kiosk: false };
+    const buyButtons = document.querySelectorAll(".buyBtn");
+    buyButtons.forEach(btn => {
+        btn.disabled = false;
+        btn.style.background = "#7c3aed";
+        if(btn.id === 'item_uniform') btn.innerText = "💰 1500";
+        if(btn.id === 'item_carpet') btn.innerText = "💰 2500";
+        if(btn.id === 'item_kiosk') btn.innerText = "💰 3500";
+    });
+
+    closeModal("gameOverModal");
+    updateMoneyUI();
+    updateSatisfactionUI();
+    updateHotelLevel();
+    generateGuest();
+}
+
+// 이벤트 인터페이스 마운트
+document.getElementById("translateBtn").onclick = () => {
+    document.getElementById("translationBox").style.display = "block";
+};
+document.getElementById("guideBtn").onclick = () => openModal("guideModal");
+document.getElementById("shopBtn").onclick = () => openModal("shopModal");
+document.getElementById("restartBtn").onclick = () => resetGame();
+
+// 인게임 초기 구동 시퀀스
+loadHighScore();
+updateMoneyUI();
+updateSatisfactionUI();
+updateHotelLevel();
+generateGuest();
+</script>
+</body>
+</html>

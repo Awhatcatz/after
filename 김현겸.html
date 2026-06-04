@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyberpunk TRON Runner PRO</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:black;
+font-family:sans-serif;
+}
+
+canvas{display:block;}
+
+#ui{
+position:absolute;
+top:10px;
+left:10px;
+color:#00ffff;
+font-size:16px;
+z-index:10;
+text-shadow:0 0 10px #00ffff;
+}
+
+#menu,#gameOver{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+color:#00ffff;
+text-align:center;
+z-index:20;
+}
+
+button{
+padding:10px 20px;
+margin-top:10px;
+background:black;
+color:#00ffff;
+border:1px solid #00ffff;
+cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">점수: 0 | 최고: 0 | 속도: 0</div>
+
+<div id="menu">
+<h1>CYBER RUNNER PRO</h1>
+<button onclick="startGame()">START</button>
+</div>
+
+<div id="gameOver" style="display:none">
+<h1>GAME OVER</h1>
+<button onclick="location.reload()">RESTART</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+const c=document.getElementById("c");
+const ctx=c.getContext("2d");
+
+c.width=innerWidth;
+c.height=innerHeight;
+
+/* ===== LANES ===== */
+const lanes=[
+c.width/2-120,
+c.width/2,
+c.width/2+120
+];
+
+/* PLAYER */
+let player={
+x:lanes[1],
+y:c.height-120,
+lane:1
+};
+
+/* GAME STATE */
+let score=0;
+let speed=6;
+let running=false;
+let high=localStorage.getItem("high")||0;
+
+/* OBJECTS */
+let obs=[];
+let coins=[];
+
+/* EFFECTS */
+let shake=0;
+
+/* START */
+function startGame(){
+document.getElementById("menu").style.display="none";
+running=true;
+loop();
+}
+
+/* BACKGROUND */
+function drawBg(){
+
+ctx.fillStyle="#05010a";
+ctx.fillRect(0,0,c.width,c.height);
+
+/* subtle glow */
+ctx.fillStyle="rgba(0,255,255,0.05)";
+ctx.fillRect(0,0,c.width,c.height);
+}
+
+/* ROAD */
+function drawRoad(){
+ctx.strokeStyle="#00ffff22";
+
+for(let i=1;i<3;i++){
+let x=c.width/2+(i-2)*120;
+
+for(let y=0;y<c.height;y+=40){
+ctx.beginPath();
+ctx.moveTo(x,y);
+ctx.lineTo(x,y+20);
+ctx.stroke();
+}
+}
+}
+
+/* SPAWN */
+function spawn(){
+
+if(Math.random()<0.05){
+obs.push({
+lane:Math.floor(Math.random()*3),
+y:-50
+});
+}
+
+if(Math.random()<0.03){
+coins.push({
+lane:Math.floor(Math.random()*3),
+y:-50
+});
+}
+}
+
+/* PLAYER (SMOOTH + TRAIL) */
+function drawPlayer(){
+
+let targetX=lanes[player.lane];
+player.x += (targetX - player.x) * 0.25;
+
+/* TRAIL (NEON EFFECT) */
+ctx.fillStyle="rgba(0,255,255,0.15)";
+ctx.fillRect(player.x-18,player.y,36,60);
+
+/* PLAYER BODY */
+ctx.fillStyle="#00ffff";
+ctx.shadowBlur=25;
+ctx.shadowColor="#00ffff";
+
+ctx.fillRect(player.x-15,player.y,30,50);
+
+ctx.shadowBlur=0;
+}
+
+/* OBSTACLE */
+function drawObs(){
+ctx.fillStyle="#ff0033";
+
+for(let i=0;i<obs.length;i++){
+let o=obs[i];
+
+o.y+=speed;
+
+let x=lanes[o.lane];
+
+ctx.fillRect(x-15,o.y,30,50);
+
+/* collision */
+if(Math.abs(player.x-x)<20 && Math.abs(player.y-o.y)<40){
+gameOver();
+}
+
+/* remove */
+if(o.y>c.height){
+obs.splice(i,1);
+score+=1;
+i--;
+}
+}
+}
+
+/* COINS */
+function drawCoins(){
+ctx.fillStyle="gold";
+
+for(let i=0;i<coins.length;i++){
+let c1=coins[i];
+
+c1.y+=speed;
+
+let x=lanes[c1.lane];
+
+ctx.beginPath();
+ctx.arc(x,c1.y,10,0,Math.PI*2);
+ctx.fill();
+
+/* collect */
+if(Math.abs(player.x-x)<20 && Math.abs(player.y-c1.y)<40){
+coins.splice(i,1);
+score+=10;
+i--;
+}
+
+/* remove */
+if(c1.y>c.height){
+coins.splice(i,1);
+i--;
+}
+}
+}
+
+/* GAME OVER */
+function gameOver(){
+
+running=false;
+shake=20;
+
+if(score>high){
+high=score;
+localStorage.setItem("high",high);
+}
+
+document.getElementById("gameOver").style.display="block";
+}
+
+/* CAMERA SHAKE */
+function applyShake(){
+if(shake>0){
+let dx=(Math.random()-0.5)*shake;
+let dy=(Math.random()-0.5)*shake;
+ctx.setTransform(1,0,0,1,dx,dy);
+shake*=0.9;
+}else{
+ctx.setTransform(1,0,0,1,0,0);
+}
+}
+
+/* LOOP */
+function loop(){
+if(!running)return;
+
+/* SPEED SYSTEM (OVERDRIVE FEEL) */
+speed += 0.002;
+
+/* CLEAR */
+ctx.clearRect(0,0,c.width,c.height);
+
+/* EFFECT */
+applyShake();
+
+/* DRAW */
+drawBg();
+drawRoad();
+
+spawn();
+drawPlayer();
+drawObs();
+drawCoins();
+
+/* SCORE */
+score++;
+
+/* UI */
+document.getElementById("ui").innerHTML=
+`점수: ${score} | 최고: ${high} | 속도: ${speed.toFixed(2)}`;
+
+requestAnimationFrame(loop);
+}
+
+/* TOUCH / DRAG */
+let startX=0;
+
+c.addEventListener("touchstart",e=>{
+startX=e.touches[0].clientX;
+});
+
+c.addEventListener("touchend",e=>{
+let diff=e.changedTouches[0].clientX-startX;
+
+if(diff>50 && player.lane<2) player.lane++;
+if(diff<-50 && player.lane>0) player.lane--;
+});
+
+/* KEY */
+addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft" && player.lane>0) player.lane--;
+if(e.key==="ArrowRight" && player.lane<2) player.lane++;
+});
+
+/* RESIZE */
+addEventListener("resize",()=>{
+c.width=innerWidth;
+c.height=innerHeight;
+player.y=c.height-120;
+});
+</script>
+
+</body>
+</html>

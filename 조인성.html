@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공포 미로 탈출</title>
+
+<style>
+body{
+    margin:0;
+    background:#000;
+    color:#fff;
+    font-family:Arial,sans-serif;
+    text-align:center;
+}
+
+#status{
+    padding:10px;
+    font-size:18px;
+}
+
+#maze{
+    display:grid;
+    gap:1px;
+    justify-content:center;
+    margin:auto;
+}
+
+.cell{
+    width:24px;
+    height:24px;
+    background:#111;
+}
+
+.wall{
+    background:#dcdcdc;
+    border:1px solid #999;
+}
+
+.player{
+    background:dodgerblue;
+    border-radius:50%;
+}
+
+.ghost{
+    background:red;
+    border-radius:50%;
+}
+
+.key{
+    background:gold;
+}
+
+.exit{
+    background:limegreen;
+}
+
+.dark{
+    opacity:0.12;
+}
+
+.controls{
+    margin-top:15px;
+    display:grid;
+    grid-template-columns:70px 70px 70px;
+    gap:8px;
+    justify-content:center;
+}
+
+button{
+    height:55px;
+    font-size:22px;
+}
+
+.screen{
+    position:fixed;
+    inset:0;
+    background:black;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:999;
+}
+
+.screen h1{
+    margin-bottom:20px;
+}
+
+.hidden{
+    display:none;
+}
+
+#startScreen h1{
+    color:red;
+}
+
+#gameOver h1{
+    color:red;
+}
+
+#winScreen h1{
+    color:lime;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startScreen" class="screen">
+    <h1>👻 공포 미로 탈출 👻</h1>
+    <p>열쇠 3개를 모으고<br>괴물을 피해 탈출하세요.</p>
+    <button onclick="startGame()">게임 시작</button>
+</div>
+
+<div id="gameOver" class="screen hidden">
+    <h1>☠ GAME OVER ☠</h1>
+    <p>괴물에게 잡혔거나 시간이 초과되었습니다.</p>
+    <button onclick="location.reload()">다시 시작</button>
+</div>
+
+<div id="winScreen" class="screen hidden">
+    <h1>🏆 탈출 성공!</h1>
+    <p>축하합니다!</p>
+    <button onclick="location.reload()">다시 플레이</button>
+</div>
+
+<h2>👻 공포 미로 탈출 👻</h2>
+
+<div id="status">
+❤️ <span id="hp">3</span>
+&nbsp;&nbsp;
+🔑 <span id="keys">0</span>/3
+&nbsp;&nbsp;
+⏱️ <span id="time">120</span>
+</div>
+
+<div id="maze"></div>
+
+<div class="controls">
+<div></div>
+<button onclick="move(0,-1)">⬆</button>
+<div></div>
+
+<button onclick="move(-1,0)">⬅</button>
+<button disabled>●</button>
+<button onclick="move(1,0)">➡</button>
+
+<div></div>
+<button onclick="move(0,1)">⬇</button>
+<div></div>
+</div>
+
+<script>
+
+const SIZE = 21;
+const mazeDiv = document.getElementById("maze");
+
+let map;
+let player;
+let ghost;
+let exitPos;
+let keys;
+let collected;
+let timeLeft = 120;
+let ghostTimer;
+let gameTimer;
+
+mazeDiv.style.gridTemplateColumns =
+`repeat(${SIZE},24px)`;
+
+/* DFS 미로 생성 */
+function generateMaze(){
+
+    const maze=[];
+
+    for(let y=0;y<SIZE;y++){
+        maze[y]=[];
+        for(let x=0;x<SIZE;x++){
+            maze[y][x]=1;
+        }
+    }
+
+    function carve(x,y){
+
+        maze[y][x]=0;
+
+        const dirs=[
+            [0,-2],
+            [2,0],
+            [0,2],
+            [-2,0]
+        ];
+
+        for(let i=dirs.length-1;i>0;i--){
+            const j=Math.floor(Math.random()*(i+1));
+            [dirs[i],dirs[j]]=[dirs[j],dirs[i]];
+        }
+
+        for(const [dx,dy] of dirs){
+
+            const nx=x+dx;
+            const ny=y+dy;
+
+            if(
+                nx>0 &&
+                ny>0 &&
+                nx<SIZE-1 &&
+                ny<SIZE-1 &&
+                maze[ny][nx]===1
+            ){
+                maze[y+dy/2][x+dx/2]=0;
+                carve(nx,ny);
+            }
+        }
+    }
+
+    carve(1,1);
+
+    return maze;
+}
+
+function setupGame(){
+
+    map = generateMaze();
+
+    player = {
+        x:1,
+        y:1,
+        hp:3
+    };
+
+    ghost = {
+        x:SIZE-2,
+        y:SIZE-2
+    };
+
+    exitPos = {
+        x:SIZE-2,
+        y:SIZE-2
+    };
+
+    keys = [];
+
+    while(keys.length < 3){
+
+        const x=Math.floor(Math.random()*SIZE);
+        const y=Math.floor(Math.random()*SIZE);
+
+        if(
+            map[y][x]===0 &&
+            !(x===1&&y===1) &&
+            !(x===exitPos.x&&y===exitPos.y)
+        ){
+
+            const exists=
+            keys.some(k=>k.x===x && k.y===y);
+
+            if(!exists){
+                keys.push({x,y});
+            }
+        }
+    }
+
+    collected=0;
+
+    document.getElementById("hp").textContent=3;
+    document.getElementById("keys").textContent=0;
+    document.getElementById("time").textContent=timeLeft;
+
+    draw();
+}
+
+function draw(){
+
+    mazeDiv.innerHTML="";
+
+    for(let y=0;y<SIZE;y++){
+
+        for(let x=0;x<SIZE;x++){
+
+            const cell=document.createElement("div");
+            cell.classList.add("cell");
+
+            const dist=
+            Math.abs(player.x-x)+
+            Math.abs(player.y-y);
+
+            if(dist>3){
+                cell.classList.add("dark");
+            }
+
+            if(map[y][x]===1){
+                cell.classList.add("wall");
+            }
+
+            if(exitPos.x===x &&
+               exitPos.y===y){
+                cell.classList.add("exit");
+            }
+
+            keys.forEach(k=>{
+                if(k.x===x && k.y===y){
+                    cell.classList.add("key");
+                }
+            });
+
+            if(ghost.x===x &&
+               ghost.y===y){
+                cell.classList.add("ghost");
+            }
+
+            if(player.x===x &&
+               player.y===y){
+                cell.classList.add("player");
+            }
+
+            mazeDiv.appendChild(cell);
+        }
+    }
+}
+
+function move(dx,dy){
+
+    const nx=player.x+dx;
+    const ny=player.y+dy;
+
+    if(
+        nx<0 ||
+        ny<0 ||
+        nx>=SIZE ||
+        ny>=SIZE
+    ) return;
+
+    if(map[ny][nx]===1) return;
+
+    player.x=nx;
+    player.y=ny;
+
+    for(let i=0;i<keys.length;i++){
+
+        if(
+            keys[i].x===nx &&
+            keys[i].y===ny
+        ){
+            keys.splice(i,1);
+            collected++;
+
+            document.getElementById("keys")
+            .textContent=collected;
+
+            break;
+        }
+    }
+
+    if(
+        player.x===exitPos.x &&
+        player.y===exitPos.y
+    ){
+
+        if(collected<3){
+
+            alert("🔑 열쇠 3개를 모두 모으세요!");
+
+        }else{
+
+            clearInterval(gameTimer);
+            clearInterval(ghostTimer);
+
+            document
+            .getElementById("winScreen")
+            .classList.remove("hidden");
+        }
+    }
+
+    checkCollision();
+    draw();
+}
+
+function moveGhost(){
+
+    if(ghost.x<player.x) ghost.x++;
+    else if(ghost.x>player.x) ghost.x--;
+
+    if(ghost.y<player.y) ghost.y++;
+    else if(ghost.y>player.y) ghost.y--;
+
+    checkCollision();
+    draw();
+}
+
+function checkCollision(){
+
+    if(
+        ghost.x===player.x &&
+        ghost.y===player.y
+    ){
+
+        player.hp--;
+
+        document.getElementById("hp")
+        .textContent=player.hp;
+
+        player.x=1;
+        player.y=1;
+
+        if(player.hp<=0){
+
+            clearInterval(gameTimer);
+            clearInterval(ghostTimer);
+
+            document
+            .getElementById("gameOver")
+            .classList.remove("hidden");
+        }
+    }
+}
+
+function startGame(){
+
+    document
+    .getElementById("startScreen")
+    .classList.add("hidden");
+
+    gameTimer=setInterval(()=>{
+
+        timeLeft--;
+
+        document
+        .getElementById("time")
+        .textContent=timeLeft;
+
+        if(timeLeft<=0){
+
+            clearInterval(gameTimer);
+            clearInterval(ghostTimer);
+
+            document
+            .getElementById("gameOver")
+            .classList.remove("hidden");
+        }
+
+    },1000);
+
+    setTimeout(()=>{
+
+        ghostTimer=
+        setInterval(moveGhost,1000);
+
+    },5000);
+}
+
+setupGame();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>무한의 계단</title>
+
+<style>
+body {
+  margin: 0;
+  background: #111;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#menuScreen {
+  padding-top: 30px;
+}
+
+#gameScreen {
+  display: none;
+}
+
+input, button {
+  padding: 10px;
+  margin: 8px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: none;
+}
+
+.imageBox {
+  margin: 15px auto;
+  padding: 15px;
+  width: 90%;
+  max-width: 400px;
+  background: #222;
+  border-radius: 12px;
+}
+
+#gameWrapper {
+  position: relative;
+  width: 360px;
+  height: 640px;
+  margin: 0 auto;
+}
+
+canvas {
+  width: 360px;
+  height: 640px;
+  background: #87ceeb;
+  border: 3px solid white;
+  border-radius: 12px;
+  display: block;
+}
+
+.gameBtn {
+  position: absolute;
+  bottom: 25px;
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  color: white;
+  font-size: 22px;
+  font-weight: bold;
+  z-index: 20;
+}
+
+#forwardBtn {
+  left: 25px;
+  background: #00c853;
+}
+
+#turnBtn {
+  right: 25px;
+  background: #ff9800;
+}
+
+#gameOverButtons {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 72%;
+  transform: translate(-50%, -50%);
+  z-index: 100;
+}
+
+#restartBtn,
+#menuBtn {
+  display: block;
+  width: 190px;
+  padding: 15px;
+  margin: 12px auto;
+  font-size: 22px;
+  font-weight: bold;
+  border-radius: 14px;
+  color: white;
+}
+
+#restartBtn {
+  background: #00c853;
+}
+
+#menuBtn {
+  background: #2196f3;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menuScreen">
+  <h1>무한의 계단</h1>
+
+  <input type="text" id="playerName" placeholder="이름 입력">
+
+  <div class="imageBox">
+    <h3>커스터마이징</h3>
+    <input type="file" id="playerInput" accept="image/*">
+  </div>
+
+  <button onclick="startFromMenu()">게임 시작</button>
+  <button onclick="resetRecords()">기록 초기화</button>
+
+  <h2>기록</h2>
+  <div id="scoreList">아직 기록이 없습니다.</div>
+</div>
+
+<div id="gameScreen">
+  <h2>무한의 계단</h2>
+
+  <div id="gameWrapper">
+    <canvas id="gameCanvas" width="360" height="640"></canvas>
+
+    <button id="forwardBtn" class="gameBtn">앞으로</button>
+    <button id="turnBtn" class="gameBtn">전환</button>
+
+    <div id="gameOverButtons">
+      <button id="restartBtn" onclick="restartGame()">다시하기</button>
+      <button id="menuBtn" onclick="goToMenu()">메뉴로</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const stepWidth = 65;
+const stepHeight = 22;
+const gapY = 48;
+
+let player;
+let stairs;
+let score;
+let gameOver;
+let direction;
+let gauge;
+let gaugeTimer;
+let startTime;
+let currentName = "";
+let patternDirection = 1;
+let patternRemain = 0;
+let playerImage = null;
+
+document.getElementById("playerInput").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function(event) {
+    playerImage = new Image();
+    playerImage.src = event.target.result;
+  };
+
+  reader.readAsDataURL(file);
+});
+
+function startFromMenu() {
+  const name = document.getElementById("playerName").value;
+
+  if (name === "") {
+    alert("동지에 이름을 날래 적으라우.");
+    return;
+  }
+
+  currentName = name;
+
+  document.getElementById("menuScreen").style.display = "none";
+  document.getElementById("gameScreen").style.display = "block";
+
+  startGame();
+}
+
+function startGame() {
+  score = 0;
+  gameOver = false;
+  direction = 1;
+  gauge = 100;
+  startTime = Date.now();
+  patternDirection = 1;
+  patternRemain = 0;
+
+  document.getElementById("gameOverButtons").style.display = "none";
+
+  player = {
+    x: 180,
+    y: 470,
+    size: 38
+  };
+
+  stairs = [];
+
+  let x = player.x;
+  let y = player.y + 10;
+
+  stairs.push({ x, y });
+
+  for (let i = 1; i < 25; i++) {
+    let dir = getPatternDirection();
+
+    x += dir * stepWidth;
+    y -= gapY;
+
+    if (x < 50) {
+      x += stepWidth * 2;
+      patternDirection = 1;
+    }
+
+    if (x > canvas.width - 50) {
+      x -= stepWidth * 2;
+      patternDirection = -1;
+    }
+
+    stairs.push({ x, y });
+  }
+
+  clearInterval(gaugeTimer);
+  gaugeTimer = setInterval(decreaseGauge, 100);
+
+  drawGame();
+}
+
+function getPatternDirection() {
+  if (patternRemain <= 0) {
+    let random = Math.random();
+
+    if (random < 0.35) {
+      patternDirection *= -1;
+      patternRemain = Math.floor(Math.random() * 2) + 1;
+    } else if (random < 0.75) {
+      patternRemain = Math.floor(Math.random() * 3) + 2;
+    } else {
+      patternDirection = Math.random() < 0.5 ? -1 : 1;
+      patternRemain = Math.floor(Math.random() * 4) + 1;
+    }
+  }
+
+  patternRemain--;
+  return patternDirection;
+}
+
+function decreaseGauge() {
+  if (gameOver) return;
+
+  let elapsed = Math.floor((Date.now() - startTime) / 1000);
+  let decreaseAmount = 0.3 + elapsed * 0.02 + score * 0.015;
+
+  gauge -= decreaseAmount;
+
+  if (gauge <= 0) {
+    gauge = 0;
+    endGame();
+  }
+
+  drawGame();
+}
+
+function addGauge() {
+  gauge += 8;
+  if (gauge > 100) gauge = 100;
+}
+
+function addStair() {
+  let last = stairs[stairs.length - 1];
+  let dir = getPatternDirection();
+
+  let newX = last.x + dir * stepWidth;
+  let newY = last.y - gapY;
+
+  if (newX < 50) {
+    newX = last.x + stepWidth;
+    patternDirection = 1;
+  }
+
+  if (newX > canvas.width - 50) {
+    newX = last.x - stepWidth;
+    patternDirection = -1;
+  }
+
+  stairs.push({ x: newX, y: newY });
+}
+
+function moveUp() {
+  if (gameOver) return;
+
+  player.x += direction * stepWidth;
+
+  let nextStair = stairs[1];
+
+  if (player.x !== nextStair.x) {
+    endGame();
+    return;
+  }
+
+  score++;
+  addGauge();
+
+  stairs.forEach(stair => {
+    stair.y += gapY;
+  });
+
+  stairs.shift();
+  addStair();
+
+  drawGame();
+}
+
+function turnAndMoveUp() {
+  if (gameOver) return;
+
+  direction *= -1;
+  moveUp();
+}
+
+function endGame() {
+  if (gameOver) return;
+
+  gameOver = true;
+  clearInterval(gaugeTimer);
+  saveScore();
+  drawGame();
+
+  document.getElementById("gameOverButtons").style.display = "block";
+}
+
+function saveScore() {
+  let records = JSON.parse(localStorage.getItem("stairRecords")) || [];
+  let existingRecord = records.find(record => record.name === currentName);
+
+  if (existingRecord) {
+    if (score > existingRecord.score) {
+      existingRecord.score = score;
+    }
+  } else {
+    records.push({
+      name: currentName,
+      score: score
+    });
+  }
+
+  records.sort((a, b) => b.score - a.score);
+  localStorage.setItem("stairRecords", JSON.stringify(records));
+}
+
+function showRecords() {
+  let records = JSON.parse(localStorage.getItem("stairRecords")) || [];
+  let scoreList = document.getElementById("scoreList");
+
+  if (records.length === 0) {
+    scoreList.innerHTML = "아직 기록이 없습니다.";
+    return;
+  }
+
+  scoreList.innerHTML = "";
+
+  records.slice(0, 10).forEach((record, index) => {
+    scoreList.innerHTML +=
+      (index + 1) + "등 - " + record.name + " : " + record.score + "점<br>";
+  });
+}
+
+function resetRecords() {
+  let result = confirm("정말로 기록을 삭제할거라?");
+  if (!result) return;
+
+  localStorage.removeItem("stairRecords");
+  showRecords();
+}
+
+function restartGame() {
+  startGame();
+}
+
+function goToMenu() {
+  clearInterval(gaugeTimer);
+
+  document.getElementById("gameScreen").style.display = "none";
+  document.getElementById("menuScreen").style.display = "block";
+
+  showRecords();
+}
+
+function drawGauge() {
+  ctx.fillStyle = "black";
+  ctx.fillRect(20, 55, 160, 18);
+
+  if (gauge > 60) {
+    ctx.fillStyle = "#00cc44";
+  } else if (gauge > 30) {
+    ctx.fillStyle = "#ffcc00";
+  } else {
+    ctx.fillStyle = "#ff3333";
+  }
+
+  ctx.fillRect(20, 55, gauge * 1.6, 18);
+
+  ctx.strokeStyle = "white";
+  ctx.strokeRect(20, 55, 160, 18);
+
+  ctx.fillStyle = "white";
+  ctx.font = "14px Arial";
+  ctx.fillText("게이지", 190, 70);
+}
+
+function drawStairs() {
+  ctx.fillStyle = "#8b4513";
+
+  stairs.forEach(stair => {
+    ctx.fillRect(
+      stair.x - stepWidth / 2,
+      stair.y,
+      stepWidth,
+      stepHeight
+    );
+  });
+}
+
+function drawPlayer() {
+  if (playerImage) {
+    ctx.save();
+
+    if (direction === 1) {
+      ctx.drawImage(
+        playerImage,
+        player.x - player.size / 2,
+        player.y - player.size,
+        player.size,
+        player.size
+      );
+    } else {
+      ctx.translate(player.x, 0);
+      ctx.scale(-1, 1);
+
+      ctx.drawImage(
+        playerImage,
+        -player.size / 2,
+        player.y - player.size,
+        player.size,
+        player.size
+      );
+    }
+
+    ctx.restore();
+
+  } else {
+    ctx.fillStyle = "#ff4444";
+
+    ctx.fillRect(
+      player.x - player.size / 2,
+      player.y - player.size,
+      player.size,
+      player.size
+    );
+
+    ctx.fillStyle = "white";
+    ctx.font = "18px Arial";
+    ctx.fillText(
+      direction === 1 ? "▶" : "◀",
+      player.x - 8,
+      player.y - 8
+    );
+  }
+}
+
+function drawScore() {
+  ctx.fillStyle = "white";
+  ctx.font = "22px Arial";
+
+  ctx.fillText("점수: " + score, 20, 35);
+  ctx.fillText("이름: " + currentName, 20, 100);
+}
+
+function drawGameOver() {
+  ctx.fillStyle = "rgba(0,0,0,0.7)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "red";
+  ctx.font = "38px Arial";
+  ctx.fillText("아쉽구만 기래.", 65, 190);
+
+  ctx.fillStyle = "white";
+  ctx.font = "24px Arial";
+  ctx.fillText("최종 점수: " + score, 100, 245);
+}
+
+function drawGame() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#87ceeb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawStairs();
+  drawPlayer();
+  drawScore();
+  drawGauge();
+
+  if (gameOver) {
+    drawGameOver();
+  }
+}
+
+document.addEventListener("keydown", function(e) {
+  if (document.getElementById("gameScreen").style.display !== "block") return;
+  if (gameOver) return;
+
+  if (e.key === "ArrowRight") moveUp();
+  if (e.key === "ArrowLeft") turnAndMoveUp();
+});
+
+function pressForward(e) {
+  e.preventDefault();
+  moveUp();
+}
+
+function pressTurn(e) {
+  e.preventDefault();
+  turnAndMoveUp();
+}
+
+document.getElementById("forwardBtn").addEventListener("touchstart", pressForward);
+document.getElementById("turnBtn").addEventListener("touchstart", pressTurn);
+
+document.getElementById("forwardBtn").addEventListener("click", moveUp);
+document.getElementById("turnBtn").addEventListener("click", turnAndMoveUp);
+
+showRecords();
+</script>
+
+</body>
+</html>
