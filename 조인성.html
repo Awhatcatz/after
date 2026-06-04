@@ -2,38 +2,60 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
 <title>공포 미로 탈출</title>
 
 <style>
+*{
+    box-sizing:border-box;
+    -webkit-tap-highlight-color:transparent;
+}
+
 body{
     margin:0;
     background:#000;
-    color:#fff;
+    color:white;
     font-family:Arial,sans-serif;
     text-align:center;
+    overflow:hidden;
+    /* 화면 터치 시 기본 스크롤 및 선택 방지 */
+    -webkit-user-select:none;
+    -moz-user-select:none;
+    -ms-user-select:none;
+    user-select:none;
+    touch-action: none;
+}
+
+h2{
+    margin:8px 0;
 }
 
 #status{
-    padding:10px;
+    margin:5px 0;
     font-size:18px;
+}
+
+#maze-container {
+    width: 100vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 10px;
+    touch-action: none; /* 모바일 브라우저 스크롤 바운스 방지 */
 }
 
 #maze{
     display:grid;
-    gap:1px;
     justify-content:center;
-    margin:auto;
+    gap:1px;
 }
 
 .cell{
-    width:24px;
-    height:24px;
     background:#111;
 }
 
 .wall{
-    background:#dcdcdc;
+    background:#d9d9d9;
     border:1px solid #999;
 }
 
@@ -56,20 +78,14 @@ body{
 }
 
 .dark{
-    opacity:0.12;
+    opacity:.12;
 }
 
-.controls{
-    margin-top:15px;
-    display:grid;
-    grid-template-columns:70px 70px 70px;
-    gap:8px;
-    justify-content:center;
-}
-
-button{
-    height:55px;
-    font-size:22px;
+/* 터치 안내 가이드문구 */
+.guide-text {
+    margin-top: 20px;
+    font-size: 14px;
+    color: #888;
 }
 
 .screen{
@@ -80,15 +96,20 @@ button{
     flex-direction:column;
     justify-content:center;
     align-items:center;
-    z-index:999;
-}
-
-.screen h1{
-    margin-bottom:20px;
+    z-index:9999;
 }
 
 .hidden{
     display:none;
+}
+
+.screen button{
+    width:220px;
+    height:70px;
+    font-size:24px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
 }
 
 #startScreen h1{
@@ -110,64 +131,61 @@ button{
 <div id="startScreen" class="screen">
     <h1>👻 공포 미로 탈출 👻</h1>
     <p>열쇠 3개를 모으고<br>괴물을 피해 탈출하세요.</p>
+    <p style="color:#aaa; font-size:14px;">화면을 가고자 하는 방향으로 밀어서 이동합니다.</p>
     <button onclick="startGame()">게임 시작</button>
 </div>
 
 <div id="gameOver" class="screen hidden">
     <h1>☠ GAME OVER ☠</h1>
-    <p>괴물에게 잡혔거나 시간이 초과되었습니다.</p>
     <button onclick="location.reload()">다시 시작</button>
 </div>
 
 <div id="winScreen" class="screen hidden">
     <h1>🏆 탈출 성공!</h1>
-    <p>축하합니다!</p>
     <button onclick="location.reload()">다시 플레이</button>
 </div>
 
-<h2>👻 공포 미로 탈출 👻</h2>
+<h2>👻 공포 미로 탈출</h2>
 
 <div id="status">
 ❤️ <span id="hp">3</span>
 &nbsp;&nbsp;
 🔑 <span id="keys">0</span>/3
 &nbsp;&nbsp;
-⏱️ <span id="time">120</span>
+⏱️ <span id="time">180</span>
 </div>
 
-<div id="maze"></div>
-
-<div class="controls">
-<div></div>
-<button onclick="move(0,-1)">⬆</button>
-<div></div>
-
-<button onclick="move(-1,0)">⬅</button>
-<button disabled>●</button>
-<button onclick="move(1,0)">➡</button>
-
-<div></div>
-<button onclick="move(0,1)">⬇</button>
-<div></div>
+<div id="maze-container">
+    <div id="maze"></div>
 </div>
+
+<div class="guide-text">💡 화면을 상하좌우로 밀어서(드래그) 캐릭터를 움직이세요!</div>
 
 <script>
 
-const SIZE = 21;
+const SIZE = window.innerWidth < 500 ? 17 : 21;
+
 const mazeDiv = document.getElementById("maze");
+
+const cellSize =
+Math.floor(
+    Math.min(window.innerWidth*0.95,550)
+    / SIZE
+);
+
+mazeDiv.style.gridTemplateColumns =
+`repeat(${SIZE},${cellSize}px)`;
 
 let map;
 let player;
 let ghost;
 let exitPos;
-let keys;
-let collected;
-let timeLeft = 120;
+let keys=[];
+let collected=0;
+let timeLeft=180;
+
 let ghostTimer;
 let gameTimer;
-
-mazeDiv.style.gridTemplateColumns =
-`repeat(${SIZE},24px)`;
 
 /* DFS 미로 생성 */
 function generateMaze(){
@@ -175,8 +193,11 @@ function generateMaze(){
     const maze=[];
 
     for(let y=0;y<SIZE;y++){
+
         maze[y]=[];
+
         for(let x=0;x<SIZE;x++){
+
             maze[y][x]=1;
         }
     }
@@ -193,8 +214,12 @@ function generateMaze(){
         ];
 
         for(let i=dirs.length-1;i>0;i--){
-            const j=Math.floor(Math.random()*(i+1));
-            [dirs[i],dirs[j]]=[dirs[j],dirs[i]];
+
+            const j=
+            Math.floor(Math.random()*(i+1));
+
+            [dirs[i],dirs[j]]=
+            [dirs[j],dirs[i]];
         }
 
         for(const [dx,dy] of dirs){
@@ -209,7 +234,9 @@ function generateMaze(){
                 ny<SIZE-1 &&
                 maze[ny][nx]===1
             ){
+
                 maze[y+dy/2][x+dx/2]=0;
+
                 carve(nx,ny);
             }
         }
@@ -220,32 +247,169 @@ function generateMaze(){
     return maze;
 }
 
+/* 가장 먼 위치 찾기 */
+function findFarthestPoint(){
+
+    const q=[{x:1,y:1,d:0}];
+
+    const visited=
+    Array(SIZE)
+    .fill()
+    .map(()=>Array(SIZE).fill(false));
+
+    visited[1][1]=true;
+
+    let far={x:1,y:1,d:0};
+
+    while(q.length){
+
+        const cur=q.shift();
+
+        if(cur.d>far.d){
+
+            far=cur;
+        }
+
+        const dirs=[
+            [1,0],
+            [-1,0],
+            [0,1],
+            [0,-1]
+        ];
+
+        for(const [dx,dy] of dirs){
+
+            const nx=cur.x+dx;
+            const ny=cur.y+dy;
+
+            if(
+                nx>=0 &&
+                ny>=0 &&
+                nx<SIZE &&
+                ny<SIZE &&
+                !visited[ny][nx] &&
+                map[ny][nx]===0
+            ){
+
+                visited[ny][nx]=true;
+
+                q.push({
+                    x:nx,
+                    y:ny,
+                    d:cur.d+1
+                });
+            }
+        }
+    }
+
+    return far;
+}
+
+/* BFS 길찾기 */
+function nextStepBFS(sx,sy,tx,ty){
+
+    const queue=[[sx,sy]];
+
+    const visited=
+    Array(SIZE)
+    .fill()
+    .map(()=>Array(SIZE).fill(false));
+
+    const parent=
+    Array(SIZE)
+    .fill()
+    .map(()=>Array(SIZE).fill(null));
+
+    visited[sy][sx]=true;
+
+    const dirs=[
+        [1,0],
+        [-1,0],
+        [0,1],
+        [0,-1]
+    ];
+
+    while(queue.length){
+
+        const [x,y]=queue.shift();
+
+        if(x===tx && y===ty){
+
+            let cx=x;
+            let cy=y;
+
+            while(parent[cy][cx] &&
+                 !(parent[cy][cx][0]===sx &&
+                   parent[cy][cx][1]===sy)){
+
+                const p=
+                parent[cy][cx];
+
+                cx=p[0];
+                cy=p[1];
+            }
+
+            return {x:cx,y:cy};
+        }
+
+        for(const [dx,dy] of dirs){
+
+            const nx=x+dx;
+            const ny=y+dy;
+
+            if(
+                nx>=0 &&
+                ny>=0 &&
+                nx<SIZE &&
+                ny<SIZE &&
+                !visited[ny][nx] &&
+                map[ny][nx]===0
+            ){
+
+                visited[ny][nx]=true;
+
+                parent[ny][nx]=[x,y];
+
+                queue.push([nx,ny]);
+            }
+        }
+    }
+
+    return null;
+}
+
 function setupGame(){
 
-    map = generateMaze();
+    map=generateMaze();
 
-    player = {
+    player={
         x:1,
         y:1,
         hp:3
     };
 
-    ghost = {
-        x:SIZE-2,
-        y:SIZE-2
+    const far=
+    findFarthestPoint();
+
+    exitPos={
+        x:far.x,
+        y:far.y
     };
 
-    exitPos = {
-        x:SIZE-2,
-        y:SIZE-2
+    ghost={
+        x:far.x,
+        y:far.y
     };
 
-    keys = [];
+    keys=[];
 
-    while(keys.length < 3){
+    while(keys.length<3){
 
-        const x=Math.floor(Math.random()*SIZE);
-        const y=Math.floor(Math.random()*SIZE);
+        const x=
+        Math.floor(Math.random()*SIZE);
+
+        const y=
+        Math.floor(Math.random()*SIZE);
 
         if(
             map[y][x]===0 &&
@@ -254,21 +418,20 @@ function setupGame(){
         ){
 
             const exists=
-            keys.some(k=>k.x===x && k.y===y);
+            keys.some(k=>
+                k.x===x &&
+                k.y===y
+            );
 
             if(!exists){
+
                 keys.push({x,y});
             }
         }
     }
 
-    collected=0;
-
-    document.getElementById("hp").textContent=3;
-    document.getElementById("keys").textContent=0;
-    document.getElementById("time").textContent=timeLeft;
-
     draw();
+    initSwipeControls(); // 드래그/스와이프 이벤트 초기화
 }
 
 function draw(){
@@ -279,39 +442,55 @@ function draw(){
 
         for(let x=0;x<SIZE;x++){
 
-            const cell=document.createElement("div");
-            cell.classList.add("cell");
+            const cell=
+            document.createElement("div");
+
+            cell.className="cell";
+
+            cell.style.width=
+            cellSize+"px";
+
+            cell.style.height=
+            cellSize+"px";
 
             const dist=
             Math.abs(player.x-x)+
             Math.abs(player.y-y);
 
             if(dist>3){
+
                 cell.classList.add("dark");
             }
 
             if(map[y][x]===1){
+
                 cell.classList.add("wall");
             }
 
             if(exitPos.x===x &&
                exitPos.y===y){
+
                 cell.classList.add("exit");
             }
 
             keys.forEach(k=>{
-                if(k.x===x && k.y===y){
+
+                if(k.x===x &&
+                   k.y===y){
+
                     cell.classList.add("key");
                 }
             });
 
             if(ghost.x===x &&
                ghost.y===y){
+
                 cell.classList.add("ghost");
             }
 
             if(player.x===x &&
                player.y===y){
+
                 cell.classList.add("player");
             }
 
@@ -320,7 +499,7 @@ function draw(){
     }
 }
 
-function move(dx,dy){
+function movePlayer(dx,dy){
 
     const nx=player.x+dx;
     const ny=player.y+dy;
@@ -332,7 +511,8 @@ function move(dx,dy){
         ny>=SIZE
     ) return;
 
-    if(map[ny][nx]===1) return;
+    if(map[ny][nx]===1)
+        return;
 
     player.x=nx;
     player.y=ny;
@@ -343,11 +523,14 @@ function move(dx,dy){
             keys[i].x===nx &&
             keys[i].y===ny
         ){
+
             keys.splice(i,1);
+
             collected++;
 
             document.getElementById("keys")
-            .textContent=collected;
+            .textContent=
+            collected;
 
             break;
         }
@@ -360,16 +543,13 @@ function move(dx,dy){
 
         if(collected<3){
 
-            alert("🔑 열쇠 3개를 모두 모으세요!");
+            alert(
+            "🔑 열쇠를 모두 모으세요!"
+            );
 
         }else{
 
-            clearInterval(gameTimer);
-            clearInterval(ghostTimer);
-
-            document
-            .getElementById("winScreen")
-            .classList.remove("hidden");
+            winGame();
         }
     }
 
@@ -377,13 +557,89 @@ function move(dx,dy){
     draw();
 }
 
+/* 👉 밀어서 이동하는 (스마트폰 터치 & PC 마우스) 스와이프 감지 함수 */
+function initSwipeControls() {
+    let startX = 0;
+    let startY = 0;
+    const THRESHOLD = 30; // 이 밀려난 거리(px) 이상 움직여야 조작으로 인정함
+
+    // 터치 시작 (모바일)
+    window.addEventListener("touchstart", (e) => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+    }, { passive: true });
+
+    // 터치 종료 (모바일)
+    window.addEventListener("touchend", (e) => {
+        if (!startX || !startY) return;
+
+        let endX = e.changedTouches[0].clientX;
+        let endY = e.changedTouches[0].clientY;
+
+        handleSwipe(startX, startY, endX, endY);
+    }, { passive: true });
+
+    // 마우스 다운 (PC 테스트용)
+    window.addEventListener("mousedown", (e) => {
+        startX = e.clientX;
+        startY = e.clientY;
+    });
+
+    // 마우스 업 (PC 테스트용)
+    window.addEventListener("mouseup", (e) => {
+        if (!startX || !startY) return;
+
+        let endX = e.clientX;
+        let endY = e.clientY;
+
+        handleSwipe(startX, startY, endX, endY);
+        startX = 0;
+        startY = 0;
+    });
+
+    // 방향 계산 및 이동 처리
+    function handleSwipe(sX, sY, eX, eY) {
+        let diffX = eX - sX;
+        let diffY = eY - sY;
+
+        // 밀어낸 수평/수직 거리 중 더 많이 움직인 방향을 판정
+        if (Math.abs(diffX) > Math.abs(diffY)) {
+            // 좌우 이동
+            if (Math.abs(diffX) > THRESHOLD) {
+                if (diffX > 0) {
+                    movePlayer(1, 0);  // 오른쪽
+                } else {
+                    movePlayer(-1, 0); // 왼쪽
+                }
+            }
+        } else {
+            // 상하 이동
+            if (Math.abs(diffY) > THRESHOLD) {
+                if (diffY > 0) {
+                    movePlayer(0, 1);  // 아래쪽
+                } else {
+                    movePlayer(0, -1); // 위쪽
+                }
+            }
+        }
+    }
+}
+
 function moveGhost(){
 
-    if(ghost.x<player.x) ghost.x++;
-    else if(ghost.x>player.x) ghost.x--;
+    const next=
+    nextStepBFS(
+        ghost.x,
+        ghost.y,
+        player.x,
+        player.y
+    );
 
-    if(ghost.y<player.y) ghost.y++;
-    else if(ghost.y>player.y) ghost.y--;
+    if(next){
+
+        ghost.x=next.x;
+        ghost.y=next.y;
+    }
 
     checkCollision();
     draw();
@@ -399,21 +655,37 @@ function checkCollision(){
         player.hp--;
 
         document.getElementById("hp")
-        .textContent=player.hp;
+        .textContent=
+        player.hp;
 
         player.x=1;
         player.y=1;
 
         if(player.hp<=0){
 
-            clearInterval(gameTimer);
-            clearInterval(ghostTimer);
-
-            document
-            .getElementById("gameOver")
-            .classList.remove("hidden");
+            gameOver();
         }
     }
+}
+
+function gameOver(){
+
+    clearInterval(gameTimer);
+    clearInterval(ghostTimer);
+
+    document
+    .getElementById("gameOver")
+    .classList.remove("hidden");
+}
+
+function winGame(){
+
+    clearInterval(gameTimer);
+    clearInterval(ghostTimer);
+
+    document
+    .getElementById("winScreen")
+    .classList.remove("hidden");
 }
 
 function startGame(){
@@ -422,22 +694,19 @@ function startGame(){
     .getElementById("startScreen")
     .classList.add("hidden");
 
-    gameTimer=setInterval(()=>{
+    gameTimer=
+    setInterval(()=>{
 
         timeLeft--;
 
         document
         .getElementById("time")
-        .textContent=timeLeft;
+        .textContent=
+        timeLeft;
 
         if(timeLeft<=0){
 
-            clearInterval(gameTimer);
-            clearInterval(ghostTimer);
-
-            document
-            .getElementById("gameOver")
-            .classList.remove("hidden");
+            gameOver();
         }
 
     },1000);
@@ -445,9 +714,12 @@ function startGame(){
     setTimeout(()=>{
 
         ghostTimer=
-        setInterval(moveGhost,1000);
+        setInterval(
+            moveGhost,
+            700
+        );
 
-    },5000);
+    },4000);
 }
 
 setupGame();

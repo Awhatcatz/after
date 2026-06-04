@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>모바일 지뢰찾기 25x25</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    -webkit-tap-highlight-color:transparent;
+}
+
+body{
+    margin:0;
+    background:#808080;
+    font-family:Tahoma,Arial,sans-serif;
+    display:flex;
+    justify-content:center;
+    padding:10px;
+}
+
+#game{
+    background:#c0c0c0;
+    padding:8px;
+
+    border-top:3px solid #fff;
+    border-left:3px solid #fff;
+    border-right:3px solid #7b7b7b;
+    border-bottom:3px solid #7b7b7b;
+
+    max-width:100%;
+}
+
+#header{
+    height:60px;
+
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    padding:0 8px;
+    margin-bottom:8px;
+
+    border-top:3px solid #7b7b7b;
+    border-left:3px solid #7b7b7b;
+    border-right:3px solid #fff;
+    border-bottom:3px solid #fff;
+}
+
+.counter{
+    width:80px;
+    height:40px;
+
+    background:#000;
+
+    color:#ff0000;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    font-size:28px;
+    font-family:monospace;
+    font-weight:bold;
+}
+
+.center-controls{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+#face,
+#modeBtn{
+    width:42px;
+    height:42px;
+    font-size:22px;
+    cursor:pointer;
+}
+
+#boardWrap{
+    overflow:auto;
+    max-width:95vw;
+    max-height:80vh;
+
+    border-top:3px solid #7b7b7b;
+    border-left:3px solid #7b7b7b;
+    border-right:3px solid #fff;
+    border-bottom:3px solid #fff;
+}
+
+#board{
+    display:grid;
+    grid-template-columns:repeat(25,24px);
+    width:max-content;
+}
+
+.cell{
+    width:24px;
+    height:24px;
+
+    background:#c0c0c0;
+
+    border-top:2px solid white;
+    border-left:2px solid white;
+    border-right:2px solid gray;
+    border-bottom:2px solid gray;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    font-size:15px;
+    font-weight:bold;
+
+    user-select:none;
+    touch-action:manipulation;
+}
+
+.open{
+    border:1px solid #8a8a8a;
+    background:#c0c0c0;
+}
+
+.mine{
+    background:#ff6666;
+}
+
+.n1{color:#0000ff;}
+.n2{color:#008000;}
+.n3{color:#ff0000;}
+.n4{color:#000080;}
+.n5{color:#800000;}
+.n6{color:#008080;}
+.n7{color:#000000;}
+.n8{color:#808080;}
+</style>
+</head>
+<body>
+
+<div id="game">
+
+    <div id="header">
+
+        <div id="mineCounter" class="counter">120</div>
+
+        <div class="center-controls">
+
+            <button id="face">🙂</button>
+
+            <button id="modeBtn">⛏</button>
+
+        </div>
+
+        <div id="timer" class="counter">000</div>
+
+    </div>
+
+    <div id="boardWrap">
+        <div id="board"></div>
+    </div>
+
+</div>
+
+<script>
+
+const WIDTH = 25;
+const HEIGHT = 25;
+const MINES = 120;
+
+const boardElement = document.getElementById("board");
+const mineCounter = document.getElementById("mineCounter");
+const timerElement = document.getElementById("timer");
+const face = document.getElementById("face");
+const modeBtn = document.getElementById("modeBtn");
+
+let board = [];
+
+let firstClick = true;
+let gameOver = false;
+let openedCount = 0;
+
+let flagMode = false;
+
+let timer = 0;
+let timerId = null;
+
+modeBtn.addEventListener("click",()=>{
+
+    flagMode = !flagMode;
+
+    modeBtn.textContent =
+        flagMode ? "🚩" : "⛏";
+});
+
+face.addEventListener("click",createBoard);
+
+function startTimer(){
+
+    clearInterval(timerId);
+
+    timerId = setInterval(()=>{
+
+        timer++;
+
+        timerElement.textContent =
+            String(Math.min(timer,999)).padStart(3,"0");
+
+    },1000);
+}
+
+function stopTimer(){
+
+    clearInterval(timerId);
+}
+
+function createBoard(){
+
+    boardElement.innerHTML="";
+
+    board=[];
+
+    firstClick=true;
+    gameOver=false;
+    openedCount=0;
+
+    stopTimer();
+
+    timer=0;
+    timerElement.textContent="000";
+
+    face.textContent="🙂";
+
+    updateMineCounter();
+
+    for(let y=0;y<HEIGHT;y++){
+
+        board[y]=[];
+
+        for(let x=0;x<WIDTH;x++){
+
+            const el=document.createElement("div");
+
+            el.className="cell";
+
+            boardElement.appendChild(el);
+
+            const cell={
+                x,
+                y,
+                mine:false,
+                open:false,
+                mark:0,
+                count:0,
+                el
+            };
+
+            board[y][x]=cell;
+
+            el.addEventListener("pointerdown",()=>{
+
+                if(!gameOver)
+                    face.textContent="😮";
+            });
+
+            el.addEventListener("pointerup",()=>{
+
+                if(!gameOver)
+                    face.textContent="🙂";
+            });
+
+            el.addEventListener("click",()=>{
+
+                if(flagMode){
+
+                    rightClick(cell);
+
+                }else{
+
+                    leftClick(cell);
+                }
+            });
+
+            el.addEventListener("dblclick",()=>{
+
+                chordOpen(cell);
+            });
+        }
+    }
+}
+
+function placeMines(safeX,safeY){
+
+    let placed=0;
+
+    while(placed<MINES){
+
+        const x=
+            Math.floor(Math.random()*WIDTH);
+
+        const y=
+            Math.floor(Math.random()*HEIGHT);
+
+        if(board[y][x].mine)
+            continue;
+
+        if(
+            Math.abs(x-safeX)<=1 &&
+            Math.abs(y-safeY)<=1
+        ){
+            continue;
+        }
+
+        board[y][x].mine=true;
+
+        placed++;
+    }
+
+    calculateNumbers();
+}
+
+function calculateNumbers(){
+
+    for(let y=0;y<HEIGHT;y++){
+
+        for(let x=0;x<WIDTH;x++){
+
+            const cell=board[y][x];
+
+            if(cell.mine) continue;
+
+            let count=0;
+
+            for(let dy=-1;dy<=1;dy++){
+
+                for(let dx=-1;dx<=1;dx++){
+
+                    if(dx===0 && dy===0)
+                        continue;
+
+                    const nx=x+dx;
+                    const ny=y+dy;
+
+                    if(
+                        nx>=0 &&
+                        ny>=0 &&
+                        nx<WIDTH &&
+                        ny<HEIGHT &&
+                        board[ny][nx].mine
+                    ){
+                        count++;
+                    }
+                }
+            }
+
+            cell.count=count;
+        }
+    }
+}
+
+function leftClick(cell){
+
+    if(gameOver) return;
+    if(cell.open) return;
+    if(cell.mark===1) return;
+
+    if(firstClick){
+
+        placeMines(cell.x,cell.y);
+
+        firstClick=false;
+
+        startTimer();
+    }
+
+    if(cell.mine){
+
+        loseGame();
+
+        return;
+    }
+
+    openCell(cell);
+
+    checkWin();
+}
+
+function rightClick(cell){
+
+    if(gameOver) return;
+    if(cell.open) return;
+
+    cell.mark++;
+
+    if(cell.mark>2)
+        cell.mark=0;
+
+    if(cell.mark===0){
+
+        cell.el.textContent="";
+
+    }else if(cell.mark===1){
+
+        cell.el.textContent="🚩";
+
+    }else{
+
+        cell.el.textContent="❓";
+    }
+
+    updateMineCounter();
+}
+
+function updateMineCounter(){
+
+    let flags=0;
+
+    for(const row of board){
+
+        for(const cell of row){
+
+            if(cell.mark===1)
+                flags++;
+        }
+    }
+
+    mineCounter.textContent =
+        String(MINES-flags).padStart(3,"0");
+}
+
+function openCell(cell){
+
+    if(cell.open) return;
+    if(cell.mark===1) return;
+
+    cell.open=true;
+
+    openedCount++;
+
+    cell.el.classList.add("open");
+
+    if(cell.count>0){
+
+        cell.el.textContent=cell.count;
+
+        cell.el.classList.add(
+            "n"+cell.count
+        );
+
+        return;
+    }
+
+    const queue=[cell];
+
+    while(queue.length){
+
+        const current=queue.shift();
+
+        for(let dy=-1;dy<=1;dy++){
+
+            for(let dx=-1;dx<=1;dx++){
+
+                const nx=current.x+dx;
+                const ny=current.y+dy;
+
+                if(
+                    nx<0 ||
+                    ny<0 ||
+                    nx>=WIDTH ||
+                    ny>=HEIGHT
+                ){
+                    continue;
+                }
+
+                const next=board[ny][nx];
+
+                if(next.open) continue;
+                if(next.mine) continue;
+                if(next.mark===1) continue;
+
+                next.open=true;
+
+                openedCount++;
+
+                next.el.classList.add("open");
+
+                if(next.count>0){
+
+                    next.el.textContent=
+                        next.count;
+
+                    next.el.classList.add(
+                        "n"+next.count
+                    );
+
+                }else{
+
+                    queue.push(next);
+                }
+            }
+        }
+    }
+}
+
+function chordOpen(cell){
+
+    if(gameOver) return;
+    if(!cell.open) return;
+    if(cell.count===0) return;
+
+    let flags=0;
+
+    for(let dy=-1;dy<=1;dy++){
+
+        for(let dx=-1;dx<=1;dx++){
+
+            const nx=cell.x+dx;
+            const ny=cell.y+dy;
+
+            if(
+                nx<0 ||
+                ny<0 ||
+                nx>=WIDTH ||
+                ny>=HEIGHT
+            ){
+                continue;
+            }
+
+            if(
+                board[ny][nx].mark===1
+            ){
+                flags++;
+            }
+        }
+    }
+
+    if(flags!==cell.count)
+        return;
+
+    for(let dy=-1;dy<=1;dy++){
+
+        for(let dx=-1;dx<=1;dx++){
+
+            const nx=cell.x+dx;
+            const ny=cell.y+dy;
+
+            if(
+                nx<0 ||
+                ny<0 ||
+                nx>=WIDTH ||
+                ny>=HEIGHT
+            ){
+                continue;
+            }
+
+            const c=board[ny][nx];
+
+            if(c.open) continue;
+            if(c.mark===1) continue;
+
+            if(c.mine){
+
+                loseGame();
+
+                return;
+            }
+
+            openCell(c);
+        }
+    }
+
+    checkWin();
+}
+
+function revealMines(){
+
+    for(const row of board){
+
+        for(const cell of row){
+
+            if(cell.mine){
+
+                cell.el.textContent="💣";
+
+                if(cell.open){
+
+                    cell.el.classList.add(
+                        "mine"
+                    );
+                }
+            }
+        }
+    }
+}
+
+function loseGame(){
+
+    gameOver=true;
+
+    stopTimer();
+
+    face.textContent="😵";
+
+    revealMines();
+}
+
+function checkWin(){
+
+    if(
+        openedCount ===
+        WIDTH*HEIGHT - MINES
+    ){
+
+        gameOver=true;
+
+        stopTimer();
+
+        face.textContent="😎";
+
+        for(const row of board){
+
+            for(const cell of row){
+
+                if(cell.mine){
+
+                    cell.el.textContent="🚩";
+                }
+            }
+        }
+    }
+}
+
+createBoard();
+
+</script>
+
+</body>
+</html>

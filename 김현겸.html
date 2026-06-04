@@ -2,312 +2,503 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Cyberpunk TRON Runner PRO</title>
 
 <style>
-body{
-margin:0;
-overflow:hidden;
-background:black;
-font-family:sans-serif;
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  font-family: 'Segoe UI', sans-serif;
+  touch-action: none; 
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-canvas{display:block;}
+canvas { display: block; }
 
-#ui{
-position:absolute;
-top:10px;
-left:10px;
-color:#00ffff;
-font-size:16px;
-z-index:10;
-text-shadow:0 0 10px #00ffff;
+#ui {
+  position: absolute;
+  top: 15px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  color: #00ffff;
+  font-size: 16px;
+  font-weight: bold;
+  z-index: 10;
+  text-shadow: 0 0 10px #00ffff;
+  pointer-events: none;
 }
 
-#menu,#gameOver{
-position:absolute;
-top:50%;
-left:50%;
-transform:translate(-50%,-50%);
-color:#00ffff;
-text-align:center;
-z-index:20;
+.ui-box {
+  background: rgba(5, 1, 10, 0.6);
+  padding: 5px 15px;
+  border-radius: 20px;
+  border: 1px solid #00ffff44;
 }
 
-button{
-padding:10px 20px;
-margin-top:10px;
-background:black;
-color:#00ffff;
-border:1px solid #00ffff;
-cursor:pointer;
+#boosterBarContainer {
+  position: absolute;
+  top: 55px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  display: none;
+  z-index: 10;
+  overflow: hidden;
+}
+#boosterBar {
+  width: 100%;
+  height: 100%;
+  background: #00ffaa;
+  box-shadow: 0 0 8px #00ffaa;
+}
+
+#menu, #gameOver {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #00ffff;
+  text-align: center;
+  z-index: 20;
+  background: rgba(5, 1, 10, 0.9);
+  padding: 30px;
+  border: 2px solid #00ffff;
+  border-radius: 15px;
+  box-shadow: 0 0 25px #00ffff;
+  width: 75%;
+  max-width: 300px;
+}
+
+h1 {
+  font-size: 26px;
+  margin: 0 0 15px 0;
+  text-shadow: 0 0 10px #00ffff;
+  letter-spacing: 2px;
+}
+
+button {
+  padding: 14px 30px;
+  background: #00ffff;
+  color: black;
+  border: none;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 0 15px #00ffff;
+  border-radius: 25px;
+  width: 100%;
+  transition: 0.2s;
+}
+button:active {
+  transform: scale(0.95);
+  box-shadow: 0 0 5px #00ffff;
 }
 </style>
 </head>
 
 <body>
 
-<div id="ui">점수: 0 | 최고: 0 | 속도: 0</div>
+<div id="ui">
+  <div class="ui-box" id="ui-score">SCORE: 0</div>
+  <div class="ui-box" id="ui-combo" style="color:#ff0055;">1x COMBO</div>
+  <div class="ui-box" id="ui-high">BEST: 0</div>
+</div>
+
+<div id="boosterBarContainer">
+  <div id="boosterBar"></div>
+</div>
 
 <div id="menu">
-<h1>CYBER RUNNER PRO</h1>
-<button onclick="startGame()">START</button>
+  <h1>CYBER RUNNER</h1>
+  <p style="font-size:12px; margin-bottom:20px; color:#88ffff; line-height:1.6;">
+    [조작법]<br>화면 왼쪽 터치 ◀ | 화면 오른쪽 터치 ▶<br><br>
+    <span style="color:#00ffaa;">⚡ 번개 아이템: 3초간 무적 부스터!</span>
+  </p>
+  <button onclick="startGame()">SYSTEM START</button>
 </div>
 
 <div id="gameOver" style="display:none">
-<h1>GAME OVER</h1>
-<button onclick="location.reload()">RESTART</button>
+  <h1 style="color:#ff0055; text-shadow:0 0 10px #ff0055;">GAME OVER</h1>
+  <p id="finalScore" style="margin-bottom:10px; font-size:18px;"></p>
+  <p id="bestNotice" style="margin-bottom:20px; color:#ffdd00; font-size:14px; height:18px;"></p>
+  <button onclick="restartGame()">RETRY</button>
 </div>
 
 <canvas id="c"></canvas>
 
 <script>
-const c=document.getElementById("c");
-const ctx=c.getContext("2d");
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
 
-c.width=innerWidth;
-c.height=innerHeight;
+let laneWidth = 80; 
+let lanes = [];
 
-/* ===== LANES ===== */
-const lanes=[
-c.width/2-120,
-c.width/2,
-c.width/2+120
-];
+function updateLayout() {
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+  laneWidth = Math.min(95, c.width / 3.8); 
+  lanes = [
+    c.width / 2 - laneWidth,
+    c.width / 2,
+    c.width / 2 + laneWidth
+  ];
+}
+updateLayout();
 
-/* PLAYER */
-let player={
-x:lanes[1],
-y:c.height-120,
-lane:1
+/* PLAYER CONFIG */
+let player = { 
+  x: lanes[1], 
+  y: c.height - 140, 
+  lane: 1,
+  w: 0, 
+  h: 45
 };
 
 /* GAME STATE */
-let score=0;
-let speed=6;
-let running=false;
-let high=localStorage.getItem("high")||0;
+let score = 0;
+let baseSpeed = 6;
+let speed = 6;
+let combo = 0;
+let running = false;
+let high = localStorage.getItem("high2") || 0;
+
+/* ITEMS & BUFFS */
+let boosterTimer = 0;
+let isBooster = false;
 
 /* OBJECTS */
-let obs=[];
-let coins=[];
+let obs = [];
+let coins = [];
+let items = [];
 
 /* EFFECTS */
-let shake=0;
+let shake = 0;
 
-/* START */
-function startGame(){
-document.getElementById("menu").style.display="none";
-running=true;
-loop();
+function startGame() {
+  document.getElementById("menu").style.display = "none";
+  resetVariables();
+  running = true;
+  loop();
 }
 
-/* BACKGROUND */
-function drawBg(){
-
-ctx.fillStyle="#05010a";
-ctx.fillRect(0,0,c.width,c.height);
-
-/* subtle glow */
-ctx.fillStyle="rgba(0,255,255,0.05)";
-ctx.fillRect(0,0,c.width,c.height);
+function restartGame() {
+  document.getElementById("gameOver").style.display = "none";
+  resetVariables();
+  running = true;
+  loop();
 }
 
-/* ROAD */
-function drawRoad(){
-ctx.strokeStyle="#00ffff22";
-
-for(let i=1;i<3;i++){
-let x=c.width/2+(i-2)*120;
-
-for(let y=0;y<c.height;y+=40){
-ctx.beginPath();
-ctx.moveTo(x,y);
-ctx.lineTo(x,y+20);
-ctx.stroke();
-}
-}
-}
-
-/* SPAWN */
-function spawn(){
-
-if(Math.random()<0.05){
-obs.push({
-lane:Math.floor(Math.random()*3),
-y:-50
-});
+function resetVariables() {
+  score = 0;
+  baseSpeed = 6.0; 
+  speed = 6.0;
+  combo = 0;
+  boosterTimer = 0;
+  isBooster = false;
+  obs = [];
+  coins = [];
+  items = [];
+  player.lane = 1;
+  player.x = lanes[1];
+  player.y = c.height - 140;
+  document.getElementById("boosterBarContainer").style.display = "none";
 }
 
-if(Math.random()<0.03){
-coins.push({
-lane:Math.floor(Math.random()*3),
-y:-50
-});
+let bgOffset = 0;
+function drawBg() {
+  ctx.fillStyle = "#040108";
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  ctx.strokeStyle = "#00ffff15";
+  ctx.lineWidth = 1;
+  bgOffset += speed;
+  if(bgOffset > 40) bgOffset = 0;
+
+  for (let i = 0; i < 2; i++) {
+    let x = (lanes[i] + lanes[i+1]) / 2;
+    ctx.beginPath();
+    for (let y = bgOffset - 40; y < c.height; y += 40) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 20);
+    }
+    ctx.stroke();
+  }
 }
+
+/* SPAWN SYSTEM */
+let spawnTimer = 0;
+function spawn() {
+  spawnTimer++;
+  if (spawnTimer % 38 !== 0) return; 
+
+  if (Math.random() < 0.55) {
+    let laneChoices = [0, 1, 2];
+    let escapeLane = Math.floor(Math.random() * 3);
+    laneChoices.splice(escapeLane, 1); 
+
+    laneChoices.forEach(lane => {
+      if (Math.random() < 0.75) { 
+        obs.push({
+          lane: lane,
+          y: -60,
+          width: laneWidth * 0.55,
+          height: 35
+        });
+      }
+    });
+  }
+
+  if (Math.random() < 0.3) {
+    coins.push({ lane: Math.floor(Math.random() * 3), y: -60, r: 10 });
+  }
+
+  if (!isBooster && Math.random() < 0.08) {
+    items.push({ lane: Math.floor(Math.random() * 3), y: -60, size: 12 });
+  }
 }
 
-/* PLAYER (SMOOTH + TRAIL) */
-function drawPlayer(){
+/* PLAYER */
+function drawPlayer() {
+  let targetX = lanes[player.lane];
+  player.x += (targetX - player.x) * 0.28; 
 
-let targetX=lanes[player.lane];
-player.x += (targetX - player.x) * 0.25;
+  player.w = laneWidth * 0.45;
 
-/* TRAIL (NEON EFFECT) */
-ctx.fillStyle="rgba(0,255,255,0.15)";
-ctx.fillRect(player.x-18,player.y,36,60);
+  if (isBooster) {
+    ctx.fillStyle = "rgba(0, 255, 170, 0.3)";
+    ctx.fillRect(player.x - player.w/2 - 5, player.y + 10, player.w + 10, player.h);
+    ctx.fillStyle = "#00ffaa";
+    ctx.shadowColor = "#00ffaa";
+  } else {
+    ctx.fillStyle = "rgba(0, 255, 255, 0.15)";
+    ctx.fillRect(player.x - player.w/2, player.y + 10, player.w, player.h);
+    ctx.fillStyle = "#00ffff";
+    ctx.shadowColor = "#00ffff";
+  }
 
-/* PLAYER BODY */
-ctx.fillStyle="#00ffff";
-ctx.shadowBlur=25;
-ctx.shadowColor="#00ffff";
-
-ctx.fillRect(player.x-15,player.y,30,50);
-
-ctx.shadowBlur=0;
+  ctx.shadowBlur = 20;
+  ctx.fillRect(player.x - player.w/2, player.y, player.w, player.h);
+  ctx.shadowBlur = 0;
 }
 
 /* OBSTACLE */
-function drawObs(){
-ctx.fillStyle="#ff0033";
+function drawObs() {
+  ctx.fillStyle = "#ff0055";
+  ctx.shadowColor = "#ff0055";
 
-for(let i=0;i<obs.length;i++){
-let o=obs[i];
+  for (let i = 0; i < obs.length; i++) {
+    let o = obs[i];
+    o.y += speed;
+    let x = lanes[o.lane];
 
-o.y+=speed;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(x - o.width/2, o.y, o.width, o.height);
+    ctx.shadowBlur = 0;
 
-let x=lanes[o.lane];
+    /* ★ 가로 히트박스 초정밀 축소 보정 ★ 
+       기존 15px 완화에서 '26px' 완화로 대폭 상향했습니다.
+       이제 옆면이 완전히 포개지듯 겹치지 않으면 충돌로 잡지 않아 대단히 여유롭습니다!
+    */
+    let isCollidingX = Math.abs(player.x - x) < ((player.w + o.width) / 2 - 26);
+    let isCollidingY = Math.abs((player.y + player.h/2) - (o.y + o.height/2)) < ((player.h + o.height) / 2 - 12);
 
-ctx.fillRect(x-15,o.y,30,50);
+    if (isCollidingX && isCollidingY) {
+      if (isBooster) {
+        obs.splice(i, 1);
+        score += 50;
+        combo++;
+        shake = 10;
+        i--;
+      } else {
+        gameOver();
+        return;
+      }
+      continue;
+    }
 
-/* collision */
-if(Math.abs(player.x-x)<20 && Math.abs(player.y-o.y)<40){
-gameOver();
-}
-
-/* remove */
-if(o.y>c.height){
-obs.splice(i,1);
-score+=1;
-i--;
-}
-}
+    if (o.y > c.height) {
+      obs.splice(i, 1);
+      combo++; 
+      score += 5 * Math.min(5, Math.floor(combo/5) + 1); 
+      i--;
+    }
+  }
 }
 
 /* COINS */
-function drawCoins(){
-ctx.fillStyle="gold";
+function drawCoins() {
+  ctx.fillStyle = "#ffdd00";
+  ctx.shadowColor = "#ffdd00";
 
-for(let i=0;i<coins.length;i++){
-let c1=coins[i];
+  for (let i = 0; i < coins.length; i++) {
+    let cn = coins[i];
+    cn.y += speed;
+    let x = lanes[cn.lane];
 
-c1.y+=speed;
+    ctx.beginPath();
+    ctx.shadowBlur = 10;
+    ctx.arc(x, cn.y, cn.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-let x=lanes[c1.lane];
+    let isCoinGetX = Math.abs(player.x - x) < (player.w / 2 + cn.r + 12);
+    let isCoinGetY = Math.abs((player.y + player.h/2) - cn.y) < (player.h / 2 + cn.r + 10);
 
-ctx.beginPath();
-ctx.arc(x,c1.y,10,0,Math.PI*2);
-ctx.fill();
+    if (isCoinGetX && isCoinGetY) {
+      coins.splice(i, 1);
+      score += isBooster ? 40 : 20; 
+      i--;
+      continue;
+    }
 
-/* collect */
-if(Math.abs(player.x-x)<20 && Math.abs(player.y-c1.y)<40){
-coins.splice(i,1);
-score+=10;
-i--;
+    if (cn.y > c.height) {
+      coins.splice(i, 1);
+      i--;
+    }
+  }
 }
 
-/* remove */
-if(c1.y>c.height){
-coins.splice(i,1);
-i--;
-}
-}
-}
+/* ITEMS (BOOSTER) */
+function drawItems() {
+  ctx.fillStyle = "#00ffaa";
+  ctx.shadowColor = "#00ffaa";
 
-/* GAME OVER */
-function gameOver(){
+  for (let i = 0; i < items.length; i++) {
+    let it = items[i];
+    it.y += speed;
+    let x = lanes[it.lane];
 
-running=false;
-shake=20;
+    ctx.beginPath();
+    ctx.shadowBlur = 15;
+    ctx.moveTo(x, it.y - it.size);
+    ctx.lineTo(x + it.size, it.y);
+    ctx.lineTo(x, it.y + it.size);
+    ctx.lineTo(x - it.size, it.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-if(score>high){
-high=score;
-localStorage.setItem("high",high);
-}
+    let isItemGetX = Math.abs(player.x - x) < (player.w / 2 + it.size + 12);
+    let isItemGetY = Math.abs((player.y + player.h/2) - it.y) < (player.h / 2 + it.size + 10);
 
-document.getElementById("gameOver").style.display="block";
-}
+    if (isItemGetX && isItemGetY) {
+      items.splice(i, 1);
+      activateBooster();
+      i--;
+      continue;
+    }
 
-/* CAMERA SHAKE */
-function applyShake(){
-if(shake>0){
-let dx=(Math.random()-0.5)*shake;
-let dy=(Math.random()-0.5)*shake;
-ctx.setTransform(1,0,0,1,dx,dy);
-shake*=0.9;
-}else{
-ctx.setTransform(1,0,0,1,0,0);
-}
-}
-
-/* LOOP */
-function loop(){
-if(!running)return;
-
-/* SPEED SYSTEM (OVERDRIVE FEEL) */
-speed += 0.002;
-
-/* CLEAR */
-ctx.clearRect(0,0,c.width,c.height);
-
-/* EFFECT */
-applyShake();
-
-/* DRAW */
-drawBg();
-drawRoad();
-
-spawn();
-drawPlayer();
-drawObs();
-drawCoins();
-
-/* SCORE */
-score++;
-
-/* UI */
-document.getElementById("ui").innerHTML=
-`점수: ${score} | 최고: ${high} | 속도: ${speed.toFixed(2)}`;
-
-requestAnimationFrame(loop);
+    if (it.y > c.height) {
+      items.splice(i, 1);
+      i--;
+    }
+  }
 }
 
-/* TOUCH / DRAG */
-let startX=0;
+function activateBooster() {
+  isBooster = true;
+  boosterTimer = 180; 
+  document.getElementById("boosterBarContainer").style.display = "block";
+}
 
-c.addEventListener("touchstart",e=>{
-startX=e.touches[0].clientX;
+function gameOver() {
+  running = false;
+  shake = 35;
+
+  let isNewBest = false;
+  if (score > high) {
+    high = score;
+    localStorage.setItem("high2", high);
+    isNewBest = true;
+  }
+
+  document.getElementById("finalScore").innerText = `SCORE: ${score}`;
+  document.getElementById("bestNotice").innerText = isNewBest ? "🎉 NEW BEST SCORE! 🎉" : "";
+  document.getElementById("gameOver").style.display = "block";
+  document.getElementById("boosterBarContainer").style.display = "none";
+}
+
+function applyShake() {
+  if (shake > 0) {
+    let dx = (Math.random() - 0.5) * shake;
+    let dy = (Math.random() - 0.5) * shake;
+    ctx.setTransform(1, 0, 0, 1, dx, dy);
+    shake *= 0.9;
+  } else {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+}
+
+function loop() {
+  if (!running) return;
+
+  baseSpeed += 0.0005;
+
+  if (isBooster) {
+    boosterTimer--;
+    speed = baseSpeed * 1.7; 
+    shake = Math.max(shake, 3); 
+    document.getElementById("boosterBar").style.width = `${(boosterTimer / 180) * 100}%`;
+
+    if (boosterTimer <= 0) {
+      isBooster = false;
+      document.getElementById("boosterBarContainer").style.display = "none";
+    }
+  } else {
+    speed = baseSpeed;
+  }
+
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  applyShake();
+  drawBg();
+  spawn();
+  drawPlayer();
+  drawObs();
+  drawCoins();
+  drawItems();
+
+  if(Math.random() < 0.25) score += isBooster ? 2 : 1;
+
+  document.getElementById("ui-score").innerText = `SCORE: ${score}`;
+  document.getElementById("ui-combo").innerText = `${combo} COMBO`;
+  document.getElementById("ui-high").innerText = `BEST: ${high}`;
+
+  requestAnimationFrame(loop);
+}
+
+/* 모바일 원터치 조작 */
+c.addEventListener("touchstart", e => {
+  if (!running) return;
+  
+  let touchX = e.touches[0].clientX;
+  let screenCenter = c.width / 2;
+
+  if (touchX < screenCenter) {
+    if (player.lane > 0) player.lane--;
+  } else {
+    if (player.lane < 2) player.lane++;
+  }
+  
+  e.preventDefault();
+}, { passive: false });
+
+addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" && player.lane > 0) player.lane--;
+  if (e.key === "ArrowRight" && player.lane < 2) player.lane++;
 });
 
-c.addEventListener("touchend",e=>{
-let diff=e.changedTouches[0].clientX-startX;
-
-if(diff>50 && player.lane<2) player.lane++;
-if(diff<-50 && player.lane>0) player.lane--;
-});
-
-/* KEY */
-addEventListener("keydown",e=>{
-if(e.key==="ArrowLeft" && player.lane>0) player.lane--;
-if(e.key==="ArrowRight" && player.lane<2) player.lane++;
-});
-
-/* RESIZE */
-addEventListener("resize",()=>{
-c.width=innerWidth;
-c.height=innerHeight;
-player.y=c.height-120;
+addEventListener("resize", () => {
+  updateLayout();
+  player.y = c.height - 140;
 });
 </script>
 

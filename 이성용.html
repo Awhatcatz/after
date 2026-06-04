@@ -2,257 +2,325 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cube Runner Speed</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none, shrink-to-fit=no">
+<title>Cube Runner Ultimate</title>
 
 <style>
-body{
-margin:0;
-overflow:hidden;
-background:#111;
-font-family:Arial;
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #0d0d11;
+    font-family: 'Arial', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none; 
 }
 
-canvas{
-display:block;
+canvas {
+    display: block;
 }
 
-#ui{
-position:absolute;
-top:20px;
-left:20px;
-color:white;
-font-size:24px;
-font-weight:bold;
+/* 상단 UI 박스 */
+#ui {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 30px;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 10px 25px;
+    border-radius: 30px;
+    backdrop-filter: blur(5px);
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    pointer-events: none;
+    z-index: 5;
 }
 
-#menu{
-position:absolute;
-inset:0;
-display:flex;
-justify-content:center;
-align-items:center;
-flex-direction:column;
-background:rgba(0,0,0,.7);
-color:white;
+/* ⚠️ [수정] 모바일 화면 정렬 버그 해결: 확실한 중앙 배치 구조 */
+#menu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    text-align: center; /* 텍스트도 중앙 정렬 */
+    background: rgba(10, 10, 14, 0.85);
+    color: white;
+    z-index: 10;
+    backdrop-filter: blur(8px);
+    box-sizing: border-box;
+    padding: 20px;
 }
 
-button{
-padding:15px 40px;
-font-size:20px;
-cursor:pointer;
+#menu h1 {
+    font-size: 42px;
+    margin: 0 0 10px 0;
+    letter-spacing: 2px;
+    background: linear-gradient(45deg, #00f2fe, #4facfe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+#menu p {
+    font-size: 14px;
+    color: #888;
+    margin: 0 0 30px 0;
+}
+
+#menu h2 { font-size: 24px; margin: 8px 0; font-weight: normal; }
+#menu h3 { font-size: 16px; color: #00f2fe; margin: 5px 0 25px 0; }
+
+button {
+    padding: 15px 45px;
+    font-size: 18px;
+    cursor: pointer;
+    font-weight: bold;
+    background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+    border: none;
+    color: #111;
+    border-radius: 50px;
+    box-shadow: 0 5px 15px rgba(0, 242, 254, 0.4);
+    transition: transform 0.1s;
+}
+
+button:active {
+    transform: scale(0.95);
 }
 </style>
 </head>
 
 <body>
 
-<div id="ui">점수: 0<br>코인: 0</div>
+<div id="ui">
+    <div>점수: <span id="score-val">0</span></div>
+    <div>코인: <span id="coin-val">0</span></div>
+</div>
 
 <div id="menu">
-<h1>Cube Runner</h1>
-<button onclick="startGame()">시작</button>
+    <h1>Cube Runner</h1>
+    <p>PC: 방향키(←, →) | 모바일: 화면 좌/우 터치</p>
+    <button onclick="startGame()">게임 시작</button>
 </div>
 
 <canvas id="game"></canvas>
 
 <script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
 
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
+let lanes = [];
+let roadWidth = 500;
+let laneWidth = 150;
 
-function resize(){
-canvas.width=innerWidth;
-canvas.height=innerHeight;
+const player = { y: 0, w: 70, h: 70 };
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    roadWidth = Math.min(canvas.width * 0.85, 480);
+    laneWidth = roadWidth / 3;
+
+    lanes = [
+        canvas.width / 2 - laneWidth,
+        canvas.width / 2,
+        canvas.width / 2 + laneWidth
+    ];
+
+    player.w = laneWidth * 0.5;
+    player.h = laneWidth * 0.5;
+    player.y = canvas.height - player.h - 60; 
 }
 resize();
-addEventListener("resize",resize);
+addEventListener("resize", resize);
 
-// 3차선 위치
-const lanes=[
-canvas.width/2-150,
-canvas.width/2,
-canvas.width/2+150
-];
+let lane = 1;
+let score = 0;
+let scoreProgress = 0; 
+let coins = 0;
+let best = localStorage.getItem("best") || 0;
+let running = false;
+let speed = 400; 
 
-let lane=1;
+const obstacles = [];
+const coinList = [];
 
-let score=0;
-let coins=0;
-let best=localStorage.getItem("best")||0;
+document.addEventListener("touchstart", e => {
+    if (e.target.tagName !== "BUTTON" && running) {
+        e.preventDefault();
+    }
+}, { passive: false });
 
-let running=false;
+function startGame() {
+    lane = 1;
+    score = 0;
+    scoreProgress = 0;
+    coins = 0;
+    speed = Math.max(450, canvas.height * 0.55); 
 
-// ⭐ 속도
-let speed=5;
+    obstacles.length = 0;
+    coinList.length = 0;
 
-const player={
-y:canvas.height-120,
-w:70,
-h:70
-};
-
-const obstacles=[];
-const coinList=[];
-
-// 시작
-function startGame(){
-lane=1;
-score=0;
-coins=0;
-speed=5;
-
-obstacles.length=0;
-coinList.length=0;
-
-running=true;
-document.getElementById("menu").style.display="none";
+    running = true;
+    document.getElementById("menu").style.display = "none";
 }
 
-// 게임 오버
-function gameOver(){
-running=false;
+function gameOver() {
+    running = false;
 
-if(score>best){
-best=score;
-localStorage.setItem("best",best);
+    if (score > best) {
+        best = score;
+        localStorage.setItem("best", best);
+    }
+
+    // ⚠️ [수정] 재시작 텍스트 출력 시에도 정렬 구조가 깨지지 않도록 보정
+    document.getElementById("menu").innerHTML = `
+        <h1>GAME OVER</h1>
+        <h2>최종 점수: <b>${score}</b></h2>
+        <h2>획득 코인: <b>${coins}</b></h2>
+        <h3>최고 점수: ${best}</h3>
+        <button onclick="startGame()">다시 시작</button>
+    `;
+    document.getElementById("menu").style.display = "flex";
 }
 
-document.getElementById("menu").innerHTML=`
-<h1>GAME OVER</h1>
-<h2>점수: ${score}</h2>
-<h2>코인: ${coins}</h2>
-<h3>최고점수: ${best}</h3>
-<button onclick="startGame()">다시 시작</button>
-`;
-
-document.getElementById("menu").style.display="flex";
-}
-
-// 키보드
-addEventListener("keydown",e=>{
-if(!running) return;
-
-if(e.key==="ArrowLeft") lane=Math.max(0,lane-1);
-if(e.key==="ArrowRight") lane=Math.min(2,lane+1);
+// 조작 (PC)
+addEventListener("keydown", e => {
+    if (!running) return;
+    if (e.key === "ArrowLeft") lane = Math.max(0, lane - 1);
+    if (e.key === "ArrowRight") lane = Math.min(2, lane + 1);
 });
 
-// 생성
-setInterval(()=>{
-if(!running) return;
+// 조작 (모바일)
+addEventListener("touchstart", e => {
+    if (!running) return;
+    const touchX = e.touches[0].clientX;
+    if (touchX < window.innerWidth / 2) {
+        lane = Math.max(0, lane - 1);
+    } else {
+        lane = Math.min(2, lane + 1);
+    }
+}, { passive: false });
 
-obstacles.push({
-lane:Math.floor(Math.random()*3),
-y:-80
-});
-},1200);
+let obstacleTimer = 0;
+let coinTimer = 0;
+let lastTime = 0;
 
-setInterval(()=>{
-if(!running) return;
+function update(dt) {
+    if (!running) return;
 
-coinList.push({
-lane:Math.floor(Math.random()*3),
-y:-80
-});
-},1700);
+    scoreProgress += dt * 60; 
+    score = Math.floor(scoreProgress);
+    speed += dt * 15; 
 
-// 업데이트
-function update(){
-if(!running) return;
+    obstacleTimer += dt;
+    if (obstacleTimer >= 1.1) { 
+        obstacles.push({ lane: Math.floor(Math.random() * 3), y: -player.h });
+        obstacleTimer = 0;
+    }
 
-// ⭐ 점수 + 속도 증가
-score++;
-speed += 0.002;
+    coinTimer += dt;
+    if (coinTimer >= 1.5) { 
+        coinList.push({ lane: Math.floor(Math.random() * 3), y: -player.h });
+        coinTimer = 0;
+    }
 
-// 이동
-obstacles.forEach(o=>o.y+=speed);
-coinList.forEach(c=>c.y+=speed*0.8);
+    obstacles.forEach(o => o.y += speed * dt);
+    coinList.forEach(c => c.y += speed * 0.8 * dt);
 
-// 충돌
-for(let i=obstacles.length-1;i>=0;i--){
-let o=obstacles[i];
+    const hitBoxBuffer = player.h * 0.15;
 
-if(
-o.lane===lane &&
-o.y>player.y &&
-o.y<player.y+player.h
-){
-gameOver();
-return;
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let o = obstacles[i];
+        if (
+            o.lane === lane &&
+            o.y + player.h - hitBoxBuffer > player.y &&
+            o.y + hitBoxBuffer < player.y + player.h
+        ) {
+            gameOver();
+            return;
+        }
+        if (o.y > canvas.height) obstacles.splice(i, 1);
+    }
+
+    for (let i = coinList.length - 1; i >= 0; i--) {
+        let c = coinList[i];
+        if (
+            c.lane === lane &&
+            c.y + player.h > player.y &&
+            c.y < player.y + player.h
+        ) {
+            coins++;
+            coinList.splice(i, 1);
+        }
+        if (c.y > canvas.height) coinList.splice(i, 1);
+    }
+
+    document.getElementById("score-val").innerText = score;
+    document.getElementById("coin-val").innerText = coins;
 }
 
-if(o.y>canvas.height) obstacles.splice(i,1);
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#1e1e24";
+    ctx.fillRect(canvas.width / 2 - roadWidth / 2, 0, roadWidth, canvas.height);
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([30, 20]);
+    
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2 - laneWidth / 2, 0);
+    ctx.lineTo(canvas.width / 2 - laneWidth / 2, canvas.height);
+    ctx.moveTo(canvas.width / 2 + laneWidth / 2, 0);
+    ctx.lineTo(canvas.width / 2 + laneWidth / 2, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#00f2fe";
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = "#00f2fe";
+    ctx.fillRect(lanes[lane] - player.w / 2, player.y, player.w, player.h);
+
+    ctx.fillStyle = "#ff416c";
+    ctx.shadowColor = "#ff416c";
+    obstacles.forEach(o => {
+        ctx.fillRect(lanes[o.lane] - player.w / 2, o.y, player.w, player.h);
+    });
+
+    ctx.fillStyle = "#ffd700";
+    ctx.shadowColor = "#ffd700";
+    coinList.forEach(c => {
+        ctx.beginPath();
+        ctx.arc(lanes[c.lane], c.y, player.w * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.shadowBlur = 0;
 }
 
-for(let i=coinList.length-1;i>=0;i--){
-let c=coinList[i];
+function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    let dt = (timestamp - lastTime) / 1000;
+    if (dt > 0.1) dt = 0.1; 
+    lastTime = timestamp;
 
-if(
-c.lane===lane &&
-c.y>player.y &&
-c.y<player.y+player.h
-){
-coins++;
-coinList.splice(i,1);
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
 }
 
-if(c.y>canvas.height) coinList.splice(i,1);
-}
-
-// UI
-document.getElementById("ui").innerHTML=
-`점수: ${score}<br>코인: ${coins}`;
-}
-
-// 그리기
-function draw(){
-
-ctx.clearRect(0,0,canvas.width,canvas.height);
-
-// 도로
-ctx.fillStyle="#222";
-ctx.fillRect(canvas.width/2-250,0,500,canvas.height);
-
-// 차선
-ctx.strokeStyle="#fff";
-ctx.beginPath();
-ctx.moveTo(canvas.width/2-85,0);
-ctx.lineTo(canvas.width/2-85,canvas.height);
-ctx.stroke();
-
-ctx.beginPath();
-ctx.moveTo(canvas.width/2+85,0);
-ctx.lineTo(canvas.width/2+85,canvas.height);
-ctx.stroke();
-
-// 플레이어
-ctx.fillStyle="cyan";
-ctx.fillRect(lanes[lane]-35,player.y,70,70);
-
-// 장애물
-ctx.fillStyle="red";
-obstacles.forEach(o=>{
-ctx.fillRect(lanes[o.lane]-35,o.y,70,70);
-});
-
-// 코인
-ctx.fillStyle="gold";
-coinList.forEach(c=>{
-ctx.beginPath();
-ctx.arc(lanes[c.lane],c.y,15,0,Math.PI*2);
-ctx.fill();
-});
-}
-
-// 루프
-function loop(){
 requestAnimationFrame(loop);
-update();
-draw();
-}
-
-loop();
-
 </script>
 
 </body>
